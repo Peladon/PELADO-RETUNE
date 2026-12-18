@@ -38,7 +38,7 @@ private:
         int write = 0;
         double phase = 0.0;
         float gateGain = 1.0f;
-        float denoiseGain = 1.0f;
+            float denoiseGain = 1.0f;
         juce::dsp::IIR::Filter<float> lowPass;
     };
     std::array<PitchChannel, 2> pitch;
