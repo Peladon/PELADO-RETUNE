@@ -12,9 +12,9 @@ FetchContent_Declare(JUCE
 FetchContent_MakeAvailable(JUCE)
 
 juce_add_plugin(RE_TUNE
-  COMPANY_NAME "Peladon Audio"
-  BUNDLE_ID "com.peladon.retune"
-  PLUGIN_MANUFACTURER_CODE Peld
+  COMPANY_NAME "Under Music Plugins"
+  BUNDLE_ID "com.undermusicplugins.retune"
+  PLUGIN_MANUFACTURER_CODE UMPl
   PLUGIN_CODE ReTu
   FORMATS VST3
   PRODUCT_NAME "RE-TUNE"
