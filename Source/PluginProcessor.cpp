@@ -19,7 +19,7 @@ ReTuneAudioProcessor::APVTS::ParameterLayout ReTuneAudioProcessor::createParamet
     p.add (std::make_unique<juce::AudioParameterFloat>("input", "Input", -18.0f, 18.0f, 0.0f));
     p.add (std::make_unique<juce::AudioParameterFloat>("mix", "Mix", 0.0f, 1.0f, 1.0f));
     p.add (std::make_unique<juce::AudioParameterFloat>("output", "Output", -18.0f, 18.0f, 0.0f));
-    p.add (std::make_unique<juce::AudioParameterBool>("bypass", "Effect On", false));
+    p.add (std::make_unique<juce::AudioParameterBool>("effectOn", "Effect On", true));
     return p;
 }
 
@@ -34,11 +34,11 @@ void ReTuneAudioProcessor::prepareToPlay (double sampleRate, int)
         ch.write = 0;
         ch.phase = 0.0;
         ch.gateGain = ch.denoiseGain = 1.0f;
+        ch.envelope = 0.0f;
         ch.lowPass.reset();
         auto coeff = juce::dsp::IIR::Coefficients<float>::makeLowPass (sr, 14500.0);
         *ch.lowPass.coefficients = *coeff;
     }
-    envelope = 0.0f;
 }
 
 void ReTuneAudioProcessor::releaseResources() {}
@@ -66,7 +66,7 @@ void ReTuneAudioProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce:
     const float denoise = parameters.getRawParameterValue("denoise")->load();
     const float inGain = juce::Decibels::decibelsToGain(parameters.getRawParameterValue("input")->load());
     const float outGain = juce::Decibels::decibelsToGain(parameters.getRawParameterValue("output")->load());
-    const bool bypass = parameters.getRawParameterValue("bypass")->load() > 0.5f;
+    const bool effectOn = parameters.getRawParameterValue("effectOn")->load() > 0.5f;
     const float ratio = std::pow (2.0f, semis / 12.0f);
     const float gateOpen = juce::Decibels::decibelsToGain (threshold);
     const float wetMix = blend * mix;
@@ -79,15 +79,16 @@ void ReTuneAudioProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce:
         for (int i = 0; i < n; ++i)
         {
             const float input = data[i] * inGain;
+            const float original = data[i];
             const float level = std::abs(input);
             const float attack = 1.0f - std::exp(-1.0f / (0.004f * (float)sr));
             const float release = 1.0f - std::exp(-1.0f / (0.075f * (float)sr));
-            envelope += (level > envelope ? attack : release) * (level - envelope);
+            state.envelope += (level > state.envelope ? attack : release) * (level - state.envelope);
 
-            const float targetGate = envelope >= gateOpen ? 1.0f : (1.0f - gateAmount);
+            const float targetGate = state.envelope >= gateOpen ? 1.0f : (1.0f - gateAmount);
             state.gateGain += (targetGate - state.gateGain) * (targetGate > state.gateGain ? 0.035f : 0.0025f);
             const float denoiseFloor = juce::jlimit (0.015f, 1.0f, 1.0f - denoise * 0.88f);
-            const float targetDenoise = envelope > gateOpen * 0.65f ? 1.0f : denoiseFloor;
+            const float targetDenoise = state.envelope > gateOpen * 0.65f ? 1.0f : denoiseFloor;
             state.denoiseGain += (targetDenoise - state.denoiseGain) * 0.003f;
 
             state.delay.setSample (0, state.write, input);
@@ -112,8 +113,8 @@ void ReTuneAudioProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce:
             const float b = readTap (phaseB);
             const float wa = 0.5f - 0.5f * std::cos (juce::MathConstants<float>::twoPi * phaseA);
             const float wb = 0.5f - 0.5f * std::cos (juce::MathConstants<float>::twoPi * phaseB);
-            const float shifted = (a * wa + b * wb) / juce::jmax (0.001f, wa + wb);
-            state.phase += (double)(advance / window);
+            const float shifted = std::abs (semis) < 0.001f ? input : (a * wa + b * wb) / juce::jmax (0.001f, wa + wb);
+            if (std::abs (semis) >= 0.001f) state.phase += (double)(advance / window);
             if (state.phase >= 1.0) state.phase -= 1.0;
             if (state.phase < 0.0) state.phase += 1.0;
             state.write = (state.write + 1) % delaySize;
@@ -123,7 +124,7 @@ void ReTuneAudioProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce:
             wet = std::tanh (wet * drive) / std::tanh (drive);
             wet *= state.gateGain * state.denoiseGain;
             const float processed = (input * dryMix + wet * wetMix) * outGain;
-            data[i] = bypass ? buffer.getReadPointer(c)[i] : processed;
+            data[i] = effectOn ? processed : original;
         }
     }
 }
