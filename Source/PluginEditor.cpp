@@ -52,14 +52,43 @@ ReTuneAudioProcessorEditor::ReTuneAudioProcessorEditor (ReTuneAudioProcessor& p)
     for (auto* b : { &presetPrev, &presetNext, &saveButton, &powerButton }) addAndMakeVisible (b);
     presetPrev.setButtonText ("<");
     presetNext.setButtonText (">");
-    saveButton.setButtonText ("SAVE");
+    saveButton.setButtonText ("RESET");
     powerButton.setButtonText ("EFFECT ON");
     powerButton.setClickingTogglesState (true);
     powerButton.setColour (juce::TextButton::buttonOnColourId, juce::Colour (0xff8f2028));
     aBypass = std::make_unique<ReTuneAudioProcessor::APVTS::ButtonAttachment>(processor.parameters, "effectOn", powerButton);
-    presetPrev.onClick = [this] { preset.setText ("METAL / DEFAULT", juce::dontSendNotification); };
-    presetNext.onClick = [this] { preset.setText ("METAL / DEEP", juce::dontSendNotification); };
-    saveButton.onClick = [this] { preset.setText ("STATE SAVED IN PROJECT", juce::dontSendNotification); };
+    auto setParameter = [this] (const juce::String& id, float value)
+    {
+        if (auto* parameter = processor.parameters.getParameter (id))
+            parameter->setValueNotifyingHost (parameter->convertTo0to1 (value));
+    };
+    auto loadMetal = [setParameter] (bool deep)
+    {
+        setParameter ("transpose", deep ? -24.0f : -12.0f);
+        setParameter ("blend", 1.0f);
+        setParameter ("focus", deep ? 0.20f : 0.12f);
+        setParameter ("threshold", deep ? -50.0f : -55.0f);
+        setParameter ("amount", deep ? 0.85f : 0.75f);
+        setParameter ("denoise", deep ? 0.30f : 0.20f);
+        setParameter ("input", 0.0f);
+        setParameter ("mix", 1.0f);
+        setParameter ("output", 0.0f);
+    };
+    presetPrev.onClick = [this, loadMetal] { loadMetal (false); preset.setText ("METAL / RHYTHM  -12", juce::dontSendNotification); };
+    presetNext.onClick = [this, loadMetal] { loadMetal (true); preset.setText ("METAL / DEEP  -24", juce::dontSendNotification); };
+    saveButton.onClick = [this, setParameter]
+    {
+        setParameter ("transpose", -12.0f);
+        setParameter ("blend", 1.0f);
+        setParameter ("focus", 0.15f);
+        setParameter ("threshold", -55.0f);
+        setParameter ("amount", 0.75f);
+        setParameter ("denoise", 0.20f);
+        setParameter ("input", 0.0f);
+        setParameter ("mix", 1.0f);
+        setParameter ("output", 0.0f);
+        preset.setText ("DEFAULT SETTINGS", juce::dontSendNotification);
+    };
 }
 void ReTuneAudioProcessorEditor::paint (juce::Graphics& g)
 {
