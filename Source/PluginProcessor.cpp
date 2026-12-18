@@ -59,6 +59,7 @@ void ReTuneAudioProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce:
     const int n = buffer.getNumSamples();
     const float semis = parameters.getRawParameterValue("transpose")->load();
     const float blend = parameters.getRawParameterValue("blend")->load();
+    const float mix = parameters.getRawParameterValue("mix")->load();
     const float focus = parameters.getRawParameterValue("focus")->load();
     const float threshold = parameters.getRawParameterValue("threshold")->load();
     const float gateAmount = parameters.getRawParameterValue("amount")->load();
@@ -68,7 +69,8 @@ void ReTuneAudioProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce:
     const bool bypass = parameters.getRawParameterValue("bypass")->load() > 0.5f;
     const float ratio = std::pow (2.0f, semis / 12.0f);
     const float gateOpen = juce::Decibels::decibelsToGain (threshold);
-    const float dryMix = 1.0f - blend;
+    const float wetMix = blend * mix;
+    const float dryMix = 1.0f - wetMix;
 
     for (int c = 0; c < channels; ++c)
     {
@@ -120,7 +122,7 @@ void ReTuneAudioProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce:
             const float drive = 1.0f + focus * 8.0f;
             wet = std::tanh (wet * drive) / std::tanh (drive);
             wet *= state.gateGain * state.denoiseGain;
-            const float processed = (input * dryMix + wet * blend) * outGain;
+            const float processed = (input * dryMix + wet * wetMix) * outGain;
             data[i] = bypass ? buffer.getReadPointer(c)[i] : processed;
         }
     }
