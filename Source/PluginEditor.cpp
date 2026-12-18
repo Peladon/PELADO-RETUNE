@@ -56,7 +56,7 @@ ReTuneAudioProcessorEditor::ReTuneAudioProcessorEditor (ReTuneAudioProcessor& p)
     powerButton.setButtonText ("EFFECT ON");
     powerButton.setClickingTogglesState (true);
     powerButton.setColour (juce::TextButton::buttonOnColourId, juce::Colour (0xff8f2028));
-    aBypass = std::make_unique<ReTuneAudioProcessor::APVTS::ButtonAttachment>(processor.parameters, "bypass", powerButton);
+    aBypass = std::make_unique<ReTuneAudioProcessor::APVTS::ButtonAttachment>(processor.parameters, "effectOn", powerButton);
     presetPrev.onClick = [this] { preset.setText ("METAL / DEFAULT", juce::dontSendNotification); };
     presetNext.onClick = [this] { preset.setText ("METAL / DEEP", juce::dontSendNotification); };
     saveButton.onClick = [this] { preset.setText ("STATE SAVED IN PROJECT", juce::dontSendNotification); };
