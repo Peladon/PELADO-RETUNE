@@ -37,7 +37,7 @@ void ReTuneAudioProcessor::prepareToPlay (double sampleRate, int)
         ch.envelope = 0.0f;
         ch.lowPass.reset();
         auto coeff = juce::dsp::IIR::Coefficients<float>::makeLowPass (sr, 14500.0);
-        *ch.lowPass.coefficients = *coeff;
+        ch.lowPass.coefficients = coeff;
     }
 }
 
