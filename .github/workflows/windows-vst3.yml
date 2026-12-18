@@ -1,0 +1,22 @@
+name: Build RE-TUNE VST3 (Windows)
+on:
+  push:
+    branches: [ main ]
+  pull_request:
+    branches: [ main ]
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Configure
+        run: cmake -S . -B build -A x64
+      - name: Build VST3
+        run: cmake --build build --config Release --target RE_TUNE_VST3
+      - name: Upload VST3 artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: RE-TUNE-Windows-VST3
+          path: build/RE_TUNE_artefacts/Release/VST3/RE-TUNE.vst3
