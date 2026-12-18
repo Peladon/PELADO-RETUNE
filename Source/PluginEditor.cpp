@@ -64,7 +64,7 @@ ReTuneAudioProcessorEditor::ReTuneAudioProcessorEditor (ReTuneAudioProcessor& p)
     };
     auto loadMetal = [setParameter] (bool deep)
     {
-        setParameter ("transpose", deep ? -24.0f : -12.0f);
+        setParameter ("transpose", -12.0f);
         setParameter ("blend", 1.0f);
         setParameter ("focus", deep ? 0.20f : 0.12f);
         setParameter ("threshold", deep ? -50.0f : -55.0f);
@@ -75,7 +75,7 @@ ReTuneAudioProcessorEditor::ReTuneAudioProcessorEditor (ReTuneAudioProcessor& p)
         setParameter ("output", 0.0f);
     };
     presetPrev.onClick = [this, loadMetal] { loadMetal (false); preset.setText ("METAL / RHYTHM  -12", juce::dontSendNotification); };
-    presetNext.onClick = [this, loadMetal] { loadMetal (true); preset.setText ("METAL / DEEP  -24", juce::dontSendNotification); };
+    presetNext.onClick = [this, loadMetal] { loadMetal (true); preset.setText ("METAL / DEEP  -12", juce::dontSendNotification); };
     saveButton.onClick = [this, setParameter]
     {
         setParameter ("transpose", -12.0f);
@@ -105,7 +105,7 @@ void ReTuneAudioProcessorEditor::paint (juce::Graphics& g)
     g.drawFittedText ("RE-TUNE", 150, 460, 460, 52, juce::Justification::centred, 1);
     g.setColour (juce::Colour (0xffeeeeee));
     g.setFont (juce::Font (juce::FontOptions (12.0f, juce::Font::bold)));
-    g.drawFittedText ("PELADON AUDIO  •  METAL PITCH TRANSPOSER", 150, 520, 460, 18, juce::Justification::centred, 1);
+    g.drawFittedText ("UNDER MUSIC PLUGINS  •  METAL PITCH TRANSPOSER", 150, 520, 460, 18, juce::Justification::centred, 1);
 }
 void ReTuneAudioProcessorEditor::resized()
 {
