@@ -26,6 +26,8 @@ juce_add_plugin(RE_TUNE
   EDITOR_WANTS_KEYBOARD_FOCUS FALSE
   COPY_PLUGIN_AFTER_BUILD FALSE)
 
+juce_generate_juce_header(RE_TUNE)
+
 target_sources(RE_TUNE PRIVATE
   Source/PluginProcessor.cpp
   Source/PluginEditor.cpp)
