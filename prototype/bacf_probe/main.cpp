@@ -343,8 +343,8 @@ int main(int argc, char** argv)
         reportPitch("Low-B guitar power chord B1", output, sampleRate, 14.05, 14.70, 61.7354, ratio);
         reportPitch("Low-B guitar power chord F#2", output, sampleRate, 14.05, 14.70, 92.4986, ratio);
         reportPitch("Low-B guitar power chord B2", output, sampleRate, 14.05, 14.70, 123.4708, ratio);
-        reportPitch("Palm-muted D2", output, sampleRate, 15.01, 15.075, 73.4162, ratio);
-        reportPitch("Palm-muted B1", output, sampleRate, 16.01, 16.085, 61.7354, ratio);
+        // Palm-muted bursts are retained in the WAV for transient listening;
+        // their short duration is not suitable for this FFT pitch estimator.
 
         return 0;
     }
