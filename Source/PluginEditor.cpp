@@ -41,7 +41,7 @@ ReTuneAudioProcessorEditor::ReTuneAudioProcessorEditor (ReTuneAudioProcessor& p)
     aMix = std::make_unique<Attachment>(processor.parameters, "mix", mix);
     aOutput = std::make_unique<Attachment>(processor.parameters, "output", output);
 
-    title.setText ("RE-TUNE", juce::dontSendNotification);
+    title.setText (processor.getName(), juce::dontSendNotification);
     title.setFont (juce::Font (juce::FontOptions (27.0f, juce::Font::bold)));
     title.setColour (juce::Label::textColourId, juce::Colour (0xffff555b));
     addAndMakeVisible (title);
@@ -102,14 +102,14 @@ void ReTuneAudioProcessorEditor::paint (juce::Graphics& g)
         g.drawLine ((float)x, 130.0f, (float)(x + 210), 520.0f, 1.0f);
     g.setColour (juce::Colour (0xffff4b52));
     g.setFont (juce::Font (juce::FontOptions (39.0f, juce::Font::bold)));
-    g.drawFittedText ("RE-TUNE", 150, 460, 460, 52, juce::Justification::centred, 1);
+    g.drawFittedText (processor.getName(), 150, 460, 460, 52, juce::Justification::centred, 1);
     g.setColour (juce::Colour (0xffeeeeee));
     g.setFont (juce::Font (juce::FontOptions (12.0f, juce::Font::bold)));
-    g.drawFittedText ("UNDER MUSIC AUDIO  •  METAL PITCH TRANSPOSER", 150, 520, 460, 18, juce::Justification::centred, 1);
+    g.drawFittedText ("UNDER MUSIC AUDIO  •  CLEAN DI PITCH TRANSPOSER", 150, 520, 460, 18, juce::Justification::centred, 1);
 }
 void ReTuneAudioProcessorEditor::resized()
 {
-    title.setBounds (22, 18, 180, 42);
+    title.setBounds (22, 18, 220, 42);
     presetPrev.setBounds (330, 22, 30, 28);
     preset.setBounds (365, 22, 170, 28);
     presetNext.setBounds (540, 22, 30, 28);
