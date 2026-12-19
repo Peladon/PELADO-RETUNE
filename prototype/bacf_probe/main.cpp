@@ -128,7 +128,30 @@ float makeSample(double t)
     if (t < 11.25)
         return pluck(t - 10.00, 55.0000, 1.35, 11); // A1
     if (t < 12.50)
-        return chord(t - 11.25, {30.8677, 46.2493, 61.7354}, 1.45, 10); // B power chord
+        return chord(t - 11.25, {30.8677, 46.2493, 61.7354}, 1.45, 10); // Bass B power chord
+
+    // Metal-guitar DI passages: Drop-D and low-B power chords, followed by
+    // repeated palm-muted attacks. These remain clean and unclipped.
+    if (t < 13.75)
+        return chord(t - 12.50, {73.4162, 110.0000, 146.8324}, 1.10, 9); // D2/A2/D3
+    if (t < 15.00)
+        return chord(t - 13.75, {61.7354, 92.4986, 123.4708}, 1.10, 9); // B1/F#2/B2
+
+    if (t < 16.00)
+    {
+        const double local = std::fmod(t - 15.00, 0.14);
+        if (local > 0.075)
+            return 0.0f;
+        return pluck(local, 73.4162, 0.045, 8); // Repeated palm-muted D2
+    }
+
+    if (t < 17.00)
+    {
+        const double local = std::fmod(t - 16.00, 0.18);
+        if (local > 0.085)
+            return 0.0f;
+        return pluck(local, 61.7354, 0.050, 8); // Repeated palm-muted B1
+    }
 
     return 0.0f;
 }
@@ -247,7 +270,7 @@ int main(int argc, char** argv)
         if (maxLatencyMs < 0.0 || maxLatencyMs > 50.0)
             throw std::runtime_error("Maximum latency must be between 0 and 50 ms.");
 
-        constexpr double durationSeconds = 13.0;
+        constexpr double durationSeconds = 17.0;
         const int totalSamples = static_cast<int>(sampleRate * durationSeconds);
         const float ratio = std::pow(2.0f, semitones / 12.0f);
         std::vector<float> input(static_cast<std::size_t>(totalSamples));
@@ -313,6 +336,15 @@ int main(int argc, char** argv)
         reportPitch("Bass A1", output, sampleRate, 10.30, 11.05, 55.0000, ratio);
         reportPitch("Bass B chord B0", output, sampleRate, 11.55, 12.30, 30.8677, ratio);
         reportPitch("Bass B chord F#1", output, sampleRate, 11.55, 12.30, 46.2493, ratio);
+
+        reportPitch("Drop-D power chord D2", output, sampleRate, 12.80, 13.45, 73.4162, ratio);
+        reportPitch("Drop-D power chord A2", output, sampleRate, 12.80, 13.45, 110.0000, ratio);
+        reportPitch("Drop-D power chord D3", output, sampleRate, 12.80, 13.45, 146.8324, ratio);
+        reportPitch("Low-B guitar power chord B1", output, sampleRate, 14.05, 14.70, 61.7354, ratio);
+        reportPitch("Low-B guitar power chord F#2", output, sampleRate, 14.05, 14.70, 92.4986, ratio);
+        reportPitch("Low-B guitar power chord B2", output, sampleRate, 14.05, 14.70, 123.4708, ratio);
+        reportPitch("Palm-muted D2", output, sampleRate, 15.01, 15.075, 73.4162, ratio);
+        reportPitch("Palm-muted B1", output, sampleRate, 16.01, 16.085, 61.7354, ratio);
 
         return 0;
     }
