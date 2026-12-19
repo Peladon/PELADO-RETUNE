@@ -20,3 +20,31 @@ jobs:
         run: cmake -S prototype/stretch_probe -B build/stretch-probe -A x64
       - name: Build probe
         run: cmake --build build/stretch-probe --config Release
+      - name: Run latency and transpose sweep
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = "Stop"
+          $exe = "build/stretch-probe/Release/retune_stretch_probe.exe"
+          $outDir = "build/stretch-probe/results"
+          New-Item -ItemType Directory -Force -Path $outDir | Out-Null
+          $log = Join-Path $outDir "benchmark-results.txt"
+          foreach ($rate in @(44100, 48000)) {
+            foreach ($block in @(15, 20, 25, 30, 40, 60)) {
+              foreach ($shift in @(-12, 12)) {
+                $tag = "${rate}_${block}ms_${shift}st"
+                $wav = Join-Path $outDir "${tag}.wav"
+                "=== $tag ===" | Tee-Object -FilePath $log -Append
+                & $exe $rate $block $shift 0 $wav 2>&1 | Tee-Object -FilePath $log -Append
+                if ($LASTEXITCODE -ne 0) {
+                  throw "Stretch probe failed for $tag (exit $LASTEXITCODE)"
+                }
+              }
+            }
+          }
+      - name: Upload benchmark WAVs and measurements
+        uses: actions/upload-artifact@v4
+        with:
+          name: RE-TUNE-Stretch-Benchmark
+          path: build/stretch-probe/results/
+          if-no-files-found: error
+          retention-days: 14
