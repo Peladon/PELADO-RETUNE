@@ -10,18 +10,20 @@ Select a polyphonic guitar pitch-shifting engine for the user's personal Windows
 2. Signalsmith Stretch (MIT-licensed public C++ library), tested at several manually configured block sizes and hop intervals.
 3. Signalsmith Compose or another suitable commercial engine as a personal-use evaluation candidate, subject to the access and usage conditions that actually apply.
 
-Signalsmith Stretch is a block-based spectral pitch/time processor. Its public API exposes inputLatency() and outputLatency(). With the current STFT implementation's centred analysis/synthesis offsets, a configured block length of N samples contributes N samples of algorithmic latency in total. This must still be measured in a host-like test because buffering and plugin block scheduling add further delay.
+Signalsmith Stretch is a block-based spectral pitch/time processor. Its public API exposes separate input and output latency values. For a symmetric STFT window, the source sets both window offsets to the midpoint, so the nominal algorithmic latency is one configured block in total. The split-computation option adds one interval to output latency while spreading computation over time. The STFT supports arbitrary block lengths and zero-pads to a fast FFT size; block lengths do not have to be powers of two.
 
-At 44.1 kHz, candidate block lengths correspond to:
+At 44.1 kHz, useful initial block-size candidates are:
+- 15 ms: about 662 samples
 - 20 ms: 882 samples
+- 25 ms: about 1103 samples
 - 30 ms: 1323 samples
 - 40 ms: 1764 samples
+- 50 ms: about 2205 samples
 - 60 ms: 2646 samples
-- 80 ms: 3528 samples
-- 120 ms: 5292 samples
 
-Do not assume the shortest block wins. Shorter windows reduce frequency resolution and may damage low notes, chord stability and tone.
+At 48 kHz, repeat the tests using the equivalent durations in samples. Start with an interval near one quarter of the block, then test smaller intervals only if CPU scheduling or transient continuity requires it. Measure inputLatency() and outputLatency() separately for every configuration. Also test symmetric and modestly asymmetric windows: the underlying STFT exposes an asymmetry setting which can move the analysis/synthesis window peaks and therefore alter latency. Any latency reduction from asymmetry must be checked for frequency-response and transient damage.
 
+The values above are test points, not guaranteed latency or quality results. Real plugin/host latency must be measured end-to-end.
 ## Test material
 
 Generate deterministic test signals and use the same source files for every engine/configuration:
