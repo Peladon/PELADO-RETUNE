@@ -105,7 +105,7 @@ void ReTuneAudioProcessorEditor::paint (juce::Graphics& g)
     g.drawFittedText ("RE-TUNE", 150, 460, 460, 52, juce::Justification::centred, 1);
     g.setColour (juce::Colour (0xffeeeeee));
     g.setFont (juce::Font (juce::FontOptions (12.0f, juce::Font::bold)));
-    g.drawFittedText ("UNDER MUSIC PLUGINS  •  METAL PITCH TRANSPOSER", 150, 520, 460, 18, juce::Justification::centred, 1);
+    g.drawFittedText ("UNDER MUSIC AUDIO  •  METAL PITCH TRANSPOSER", 150, 520, 460, 18, juce::Justification::centred, 1);
 }
 void ReTuneAudioProcessorEditor::resized()
 {
