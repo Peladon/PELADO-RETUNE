@@ -293,10 +293,21 @@ int main(int argc, char** argv)
         reportPitch("A2", output, sampleRate, 1.80, 2.45, 110.0, ratio);
         reportPitch("E power chord E2", output, sampleRate, 3.05, 3.70, 82.4069, ratio);
         reportPitch("E power chord B2", output, sampleRate, 3.05, 3.70, 123.4708, ratio);
+        reportPitch("E power chord E3", output, sampleRate, 3.05, 3.70, 164.8138, ratio);
+
         reportPitch("Open E low E2", output, sampleRate, 4.30, 4.95, 82.4069, ratio);
         reportPitch("Open E B2", output, sampleRate, 4.30, 4.95, 123.4708, ratio);
+        reportPitch("Open E E3", output, sampleRate, 4.30, 4.95, 164.8138, ratio);
+        reportPitch("Open E G#3", output, sampleRate, 4.30, 4.95, 207.6523, ratio);
+        reportPitch("Open E B3", output, sampleRate, 4.30, 4.95, 246.9417, ratio);
+        reportPitch("Open E E4", output, sampleRate, 4.30, 4.95, 329.6276, ratio);
+
         reportPitch("Open G low G2", output, sampleRate, 5.55, 6.20, 98.0, ratio);
-        reportPitch("Open G B2", output, sampleRate, 5.55, 6.20, 123.4708, ratio);
+        reportPitch("Open G D3", output, sampleRate, 5.55, 6.20, 123.4708, ratio);
+        reportPitch("Open G G3", output, sampleRate, 5.55, 6.20, 146.8324, ratio);
+        reportPitch("Open G G3 octave", output, sampleRate, 5.55, 6.20, 196.0, ratio);
+        reportPitch("Open G B3", output, sampleRate, 5.55, 6.20, 246.9417, ratio);
+        reportPitch("Open G D4", output, sampleRate, 5.55, 6.20, 293.6648, ratio);
         reportPitch("Bass low B0", output, sampleRate, 7.80, 8.55, 30.8677, ratio);
         reportPitch("Bass E1", output, sampleRate, 9.05, 9.80, 41.2034, ratio);
         reportPitch("Bass A1", output, sampleRate, 10.30, 11.05, 55.0000, ratio);
