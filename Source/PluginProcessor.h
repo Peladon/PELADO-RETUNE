@@ -39,6 +39,11 @@ private:
         juce::dsp::IIR::Filter<float> lowPass;
     };
     std::array<PitchChannel, 2> pitch;
+    juce::SmoothedValue<float, juce::ValueSmoothingTypes::Linear> transposeSmooth;
+    juce::SmoothedValue<float, juce::ValueSmoothingTypes::Linear> wetSmooth;
+    juce::SmoothedValue<float, juce::ValueSmoothingTypes::Linear> inputGainSmooth;
+    juce::SmoothedValue<float, juce::ValueSmoothingTypes::Linear> outputGainSmooth;
+    juce::SmoothedValue<float, juce::ValueSmoothingTypes::Linear> focusSmooth;
     double sr = 44100.0;
     int delaySize = 8192;
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (ReTuneAudioProcessor)
