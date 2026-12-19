@@ -119,6 +119,17 @@ float makeSample(double t)
             * std::sin(2.0 * pi * 82.4069 * local));
     }
 
+    // Clean bass DI-style passages: low B0, E1, A1 and a B power chord.
+    // No clipping, amp simulation, saturation or distortion is applied.
+    if (t < 8.75)
+        return pluck(t - 7.50, 30.8677, 1.55, 12); // B0, 5-string low B
+    if (t < 10.00)
+        return pluck(t - 8.75, 41.2034, 1.45, 12); // E1
+    if (t < 11.25)
+        return pluck(t - 10.00, 55.0000, 1.35, 11); // A1
+    if (t < 12.50)
+        return chord(t - 11.25, {30.8677, 46.2493, 61.7354}, 1.45, 10); // B power chord
+
     return 0.0f;
 }
 
@@ -236,7 +247,7 @@ int main(int argc, char** argv)
         if (maxLatencyMs < 0.0 || maxLatencyMs > 50.0)
             throw std::runtime_error("Maximum latency must be between 0 and 50 ms.");
 
-        constexpr double durationSeconds = 8.0;
+        constexpr double durationSeconds = 13.0;
         const int totalSamples = static_cast<int>(sampleRate * durationSeconds);
         const float ratio = std::pow(2.0f, semitones / 12.0f);
         std::vector<float> input(static_cast<std::size_t>(totalSamples));
@@ -267,7 +278,8 @@ int main(int argc, char** argv)
             std::chrono::duration<double, std::milli>(end - begin).count();
         const double realtimePercent = 100.0 * elapsedMs / (durationSeconds * 1000.0);
 
-        std::cout << "Sample rate: " << sampleRate << " Hz\n"
+        std::cout << "Input: clean DI-style synthetic guitar and bass; no clipping, amp or distortion\n"
+                  << "Sample rate: " << sampleRate << " Hz\n"
                   << "Transpose: " << semitones << " semitones (ratio " << ratio << ")\n"
                   << "Configured max latency: " << maxLatencyMs << " ms\n"
                   << "Reported attack latency: " << (1000.0 * left.latency() / sampleRate)
@@ -285,6 +297,11 @@ int main(int argc, char** argv)
         reportPitch("Open E B2", output, sampleRate, 4.30, 4.95, 123.4708, ratio);
         reportPitch("Open G low G2", output, sampleRate, 5.55, 6.20, 98.0, ratio);
         reportPitch("Open G B2", output, sampleRate, 5.55, 6.20, 123.4708, ratio);
+        reportPitch("Bass low B0", output, sampleRate, 7.80, 8.55, 30.8677, ratio);
+        reportPitch("Bass E1", output, sampleRate, 9.05, 9.80, 41.2034, ratio);
+        reportPitch("Bass A1", output, sampleRate, 10.30, 11.05, 55.0000, ratio);
+        reportPitch("Bass B chord B0", output, sampleRate, 11.55, 12.30, 30.8677, ratio);
+        reportPitch("Bass B chord F#1", output, sampleRate, 11.55, 12.30, 46.2493, ratio);
 
         return 0;
     }
