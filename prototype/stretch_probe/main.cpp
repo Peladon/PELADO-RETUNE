@@ -228,6 +228,7 @@ int main(int argc, char** argv)
         const bool splitComputation = argc > 4 ? std::stoi(argv[4]) != 0 : false;
         const std::filesystem::path outputPath =
             argc > 5 ? argv[5] : "retune_stretch_probe.wav";
+        const float windowAsymmetry = argc > 6 ? std::stof(argv[6]) : 0.0f;
 
         if (sampleRate != 44100 && sampleRate != 48000)
             throw std::runtime_error("Sample rate must be 44100 or 48000 Hz.");
@@ -244,6 +245,7 @@ int main(int argc, char** argv)
 
         signalsmith::stretch::SignalsmithStretch<float> stretch(0x524554554e45);
         stretch.configure(channels, blockSamples, intervalSamples, splitComputation);
+        stretch.setWindowAsymmetry(windowAsymmetry);
         stretch.setTransposeSemitones(semitones);
 
         // Use Signalsmith's exact() helper for the accuracy reference. It performs
@@ -300,6 +302,7 @@ int main(int argc, char** argv)
                   << (1000.0 * blockSamples / sampleRate) << " ms)\n"
                   << "Interval: " << intervalSamples << " samples\n"
                   << "Transpose: " << semitones << " semitones\n"
+                  << "Window asymmetry: " << windowAsymmetry << "\n"
                   << "Low E2 pitch expected: " << expectedLowE << " Hz\n"
                   << "Low E2 pitch measured: " << measuredLowE << " Hz\n"
                   << "Low E2 pitch error: " << lowEErrorCents << " cents\n"
