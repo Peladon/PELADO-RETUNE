@@ -12,7 +12,14 @@ public:
     void processBlock (juce::AudioBuffer<float>&, juce::MidiBuffer&) override;
     juce::AudioProcessorEditor* createEditor() override;
     bool hasEditor() const override { return true; }
-    const juce::String getName() const override { return "RE-TUNE"; }
+    const juce::String getName() const override
+    {
+       #if defined(RETUNE_BASS_PROFILE)
+        return "RE-TUNE BASS";
+       #else
+        return "RE-TUNE GUITAR";
+       #endif
+    }
     bool acceptsMidi() const override { return true; }
     bool producesMidi() const override { return false; }
     bool isMidiEffect() const override { return false; }
