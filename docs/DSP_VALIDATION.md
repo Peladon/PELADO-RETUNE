@@ -146,3 +146,18 @@ Decision: BACF remains a plausible GUITAR research candidate because isolated no
 
 
 The expanded all-note analysis was also rerun across the complete 0/5/10/15/20 ms latency matrix (workflow 50500522118, artifact ID 17315135929). It confirms that the worst guitar chord component is consistently the G#3 string of the open E chord during octave-down processing: about +13.4 cents at 44.1 kHz and +12.6 cents at 48 kHz, essentially unchanged at every latency target. At +12 semitones this same component is about -6.3 to -6.7 cents. The 0 ms target reports about 1 ms internal latency, but it does not correct this chord error. The result reinforces that the current BACF limitation is note tracking/selection in a complex chord, not simply an insufficient latency setting.
+
+
+## BACF algorithmic behavior and chord-onset limitation (2026-12-19)
+
+A review of the upstream Q v1.6-beta.1 BACF Pitch Shifter reference clarifies an important distinction between the configured maximum latency and the time until a complex chord is actually transposed:
+- The library reports `max_latency + 1 ms` as the maximum delay for an upward-shifted attack when no period is already available.
+- With `max_latency = 0`, an upward attack is passed at its original pitch until the chord period is found; it is not instantly shifted from the first sample.
+- The upstream reference gives an open E chord a common period of about 24.3 ms and an open G chord about 41 ms. It states that a wide open G shifted upward may not be matched until that period plus the match window, and may only be shifted from about 50 ms after the attack.
+- For downward shifts, the attack itself is passed about 1 ms behind input, but the read position between attacks can lag by 14-20 ms on chords.
+- The reference reports low average CPU use on an Apple M2 (14-17 ns/sample for its E-chord test at 48 kHz), but this is vendor hardware data, not a Windows/DAW measurement.
+- The Q v1.6-beta.1 reference explicitly marks the BACF shifter API as new and unstable.
+
+This explains why choosing a nominal 0 ms setting purely from the `latency()` report would be misleading for the product. The next probe should measure time-to-correct-pitch after the attack, separately from attack audibility and the library's maximum-latency accessor. The current frequency tests analyze settled portions of chords and do not yet measure that transition directly.
+
+Reference: Q Audio DSP Library v1.6-beta.1, BACF Pitch Shifter documentation: https://cycfi.github.io/q/q/v1.6/reference/pitch_shifting/bacf_pitch_shifter.html
