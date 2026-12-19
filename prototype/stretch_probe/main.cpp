@@ -1,4 +1,4 @@
-#include "signalsmith-stretch.h"
+#include <signalsmith-stretch/signalsmith-stretch.h>
 
 #include <algorithm>
 #include <array>
