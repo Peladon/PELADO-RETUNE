@@ -1,4 +1,4 @@
-name: Build RE-TUNE VST3 (Windows)
+name: Build RE-TUNE GUITAR and BASS VST3 (Windows)
 on:
   push:
     branches: [ main ]
@@ -13,10 +13,13 @@ jobs:
       - uses: actions/checkout@v4
       - name: Configure
         run: cmake -S . -B build -A x64
-      - name: Build VST3
-        run: cmake --build build --config Release --target RE_TUNE_VST3
-      - name: Upload VST3 artifact
+      - name: Build both VST3 products
+        run: cmake --build build --config Release --target RE_TUNE_GUITAR_VST3 RE_TUNE_BASS_VST3
+      - name: Upload VST3 artifacts
         uses: actions/upload-artifact@v4
         with:
-          name: RE-TUNE-Windows-VST3
-          path: build/RE_TUNE_artefacts/Release/VST3/RE-TUNE.vst3
+          name: RE-TUNE-Guitar-and-Bass-Windows-VST3
+          path: |
+            build/RE_TUNE_GUITAR_artefacts/Release/VST3/RE-TUNE GUITAR.vst3/
+            build/RE_TUNE_BASS_artefacts/Release/VST3/RE-TUNE BASS.vst3/
+          if-no-files-found: error
