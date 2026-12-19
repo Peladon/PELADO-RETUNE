@@ -3,6 +3,7 @@
 #include <algorithm>
 #include <array>
 #include <chrono>
+#include <complex>
 #include <cmath>
 #include <cstdint>
 #include <filesystem>
@@ -85,31 +86,31 @@ float makeTestSample(double t)
     if (t < 0.5)
         return 0.0f;
 
-    // 0.5-1.5s: clean 110Hz sine for objective pitch accuracy measurement.
-    if (t < 1.5)
+    // 0.5-2.5s: long clean 110Hz sine for high-resolution spectral pitch measurement.
+    if (t < 2.5)
         return static_cast<float>(0.18 * std::sin(2.0 * pi * 110.0 * (t - 0.5)));
 
-    // 1.5-2.5s: low E2, with a sharp pluck.
-    if (t < 2.5)
-        return pluck(t - 1.5, 82.4069, 0.75, 10);
-
-    // 2.5-3.5s: A2.
+    // 2.5-3.5s: low E2, with a sharp pluck.
     if (t < 3.5)
-        return pluck(t - 2.5, 110.0, 0.65, 9);
+        return pluck(t - 2.5, 82.4069, 0.75, 10);
 
-    // 3.5-4.5s: E power chord (E2, B2, E3).
+    // 3.5-4.5s: A2.
     if (t < 4.5)
+        return pluck(t - 3.5, 110.0, 0.65, 9);
+
+    // 4.5-5.5s: E power chord (E2, B2, E3).
+    if (t < 5.5)
     {
-        const double local = t - 3.5;
+        const double local = t - 4.5;
         return pluck(local, 82.4069, 0.8, 7)
              + pluck(local, 123.4708, 0.8, 7)
              + pluck(local, 164.8138, 0.8, 6);
     }
 
-    // 4.5-5.5s: repeated low-note attacks approximating palm-muted pulses.
-    if (t < 5.5)
+    // 5.5-6.5s: repeated low-note attacks approximating palm-muted pulses.
+    if (t < 6.5)
     {
-        const double local = std::fmod(t - 4.5, 0.16);
+        const double local = std::fmod(t - 5.5, 0.16);
         if (local > 0.105)
             return 0.0f;
         return static_cast<float>(0.28 * std::exp(-local * 28.0)
@@ -119,39 +120,96 @@ float makeTestSample(double t)
     return 0.0f;
 }
 
-double estimatePositiveCrossingFrequency(const std::vector<float>& signal,
-                                         int sampleRate,
-                                         double startSeconds,
-                                         double endSeconds)
+double estimateSpectralPeakFrequency(const std::vector<float>& signal,
+                                          int sampleRate,
+                                          double startSeconds,
+                                          double endSeconds,
+                                          double expectedFrequency)
 {
-    const int start = std::max(1, static_cast<int>(startSeconds * sampleRate));
-    const int end = std::min(static_cast<int>(signal.size()) - 1,
+    const int start = std::max(0, static_cast<int>(startSeconds * sampleRate));
+    const int end = std::min(static_cast<int>(signal.size()),
                              static_cast<int>(endSeconds * sampleRate));
-    double firstCrossing = -1.0;
-    double lastCrossing = -1.0;
-    int crossingCount = 0;
+    const int count = end - start;
+    if (count < 1024 || expectedFrequency <= 0.0)
+        return 0.0;
 
+    std::size_t fftSize = 1;
+    while (fftSize < static_cast<std::size_t>(count))
+        fftSize <<= 1;
+
+    std::vector<std::complex<double>> spectrum(fftSize);
+    double mean = 0.0;
     for (int i = start; i < end; ++i)
+        mean += signal[static_cast<std::size_t>(i)];
+    mean /= count;
+
+    for (int i = 0; i < count; ++i)
     {
-        const float a = signal[static_cast<std::size_t>(i - 1)];
-        const float b = signal[static_cast<std::size_t>(i)];
-        if (a <= 0.0f && b > 0.0f)
+        const double window = 0.5 - 0.5 * std::cos(2.0 * pi * i / (count - 1));
+        spectrum[static_cast<std::size_t>(i)] =
+            (static_cast<double>(signal[static_cast<std::size_t>(start + i)]) - mean) * window;
+    }
+
+    // In-place radix-2 FFT.
+    for (std::size_t i = 1, j = 0; i < fftSize; ++i)
+    {
+        std::size_t bit = fftSize >> 1;
+        for (; j & bit; bit >>= 1)
+            j ^= bit;
+        j ^= bit;
+        if (i < j)
+            std::swap(spectrum[i], spectrum[j]);
+    }
+
+    for (std::size_t length = 2; length <= fftSize; length <<= 1)
+    {
+        const double angle = -2.0 * pi / static_cast<double>(length);
+        const std::complex<double> root(std::cos(angle), std::sin(angle));
+        for (std::size_t base = 0; base < fftSize; base += length)
         {
-            const double fraction = -static_cast<double>(a)
-                                    / (static_cast<double>(b) - a);
-            const double crossing = static_cast<double>(i - 1) + fraction;
-            if (firstCrossing < 0.0)
-                firstCrossing = crossing;
-            lastCrossing = crossing;
-            ++crossingCount;
+            std::complex<double> factor(1.0, 0.0);
+            const std::size_t half = length >> 1;
+            for (std::size_t j = 0; j < half; ++j)
+            {
+                const auto even = spectrum[base + j];
+                const auto odd = spectrum[base + j + half] * factor;
+                spectrum[base + j] = even + odd;
+                spectrum[base + j + half] = even - odd;
+                factor *= root;
+            }
         }
     }
 
-    if (crossingCount < 2 || lastCrossing <= firstCrossing)
-        return 0.0;
+    const double binHz = static_cast<double>(sampleRate) / fftSize;
+    const int minBin = std::max(1, static_cast<int>(
+        std::floor(expectedFrequency * 0.70 / binHz)));
+    const int maxBin = std::min(static_cast<int>(fftSize / 2) - 1,
+        static_cast<int>(std::ceil(expectedFrequency * 1.30 / binHz)));
 
-    return (crossingCount - 1) * sampleRate / (lastCrossing - firstCrossing);
-}
+    int peakBin = minBin;
+    double peakMagnitude = 0.0;
+    for (int bin = minBin; bin <= maxBin; ++bin)
+    {
+        const double magnitude = std::norm(spectrum[static_cast<std::size_t>(bin)]);
+        if (magnitude > peakMagnitude)
+        {
+            peakMagnitude = magnitude;
+            peakBin = bin;
+        }
+    }
+
+    // Parabolic interpolation around the peak improves sub-bin frequency accuracy.
+    const double left = std::log(std::max(1.0e-30,
+        std::norm(spectrum[static_cast<std::size_t>(peakBin - 1)])));
+    const double centre = std::log(std::max(1.0e-30,
+        std::norm(spectrum[static_cast<std::size_t>(peakBin)])));
+    const double right = std::log(std::max(1.0e-30,
+        std::norm(spectrum[static_cast<std::size_t>(peakBin + 1)])));
+    const double denominator = left - 2.0 * centre + right;
+    const double offset = std::abs(denominator) > 1.0e-20
+        ? 0.5 * (left - right) / denominator : 0.0;
+
+    return (static_cast<double>(peakBin) + offset) * binHz;
 }
 
 int main(int argc, char** argv)
@@ -176,7 +234,7 @@ int main(int argc, char** argv)
         const int intervalSamples = std::max(16, blockSamples / 4);
         constexpr int hostBlock = 128;
         constexpr int channels = 2;
-        constexpr double durationSeconds = 6.0;
+        constexpr double durationSeconds = 7.0;
         const int totalSamples = static_cast<int>(sampleRate * durationSeconds);
 
         signalsmith::stretch::SignalsmithStretch<float> stretch(0x524554554e45);
@@ -216,9 +274,11 @@ int main(int argc, char** argv)
 
         writeFloatWav(outputPath, renderedL, renderedR, sampleRate);
 
-        // Measure in the steady middle of the 110Hz test tone, away from boundaries.
+        // FFT the steady middle of the long 110Hz tone. The 1.5s window gives
+        // fine resolution at the 55Hz target and ignores the segment boundaries.
         const double measuredFrequency =
-            estimatePositiveCrossingFrequency(renderedL, sampleRate, 0.70, 1.30);
+            estimateSpectralPeakFrequency(renderedL, sampleRate, 0.80, 2.30,
+                                          110.0 * std::pow(2.0, static_cast<double>(semitones) / 12.0));
         const double expectedFrequency =
             110.0 * std::pow(2.0, static_cast<double>(semitones) / 12.0);
         const double pitchErrorCents = measuredFrequency > 0.0
