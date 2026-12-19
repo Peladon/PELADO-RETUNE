@@ -61,6 +61,12 @@ A candidate is not accepted just because it compiles or has low CPU use.
 
 If a lower-latency setting fails the audio-quality gates, reject it and use the longer setting or another engine.
 
+## Commercial low-latency option
+
+Signalsmith Compose is a proprietary spectral-processing framework. Its official product page advertises a polyphonic pitch shifter with a typical 5-10 ms latency range and specifically lists guitars, piano and multi-voice input. It also describes transient handling and complex-chord performance as target use cases. This makes it a strong candidate for a technical evaluation, but the public page does not establish the licensing price, redistribution terms, API access, supported host integration details or measured performance on our target machine. Do not integrate or ship it until the vendor supplies written terms and an evaluation path. Contact listed by the vendor: licensing@signalsmith-audio.co.uk.
+
+Signalsmith Stretch remains the open-source comparison candidate under MIT. It is not interchangeable with Compose: Stretch is a general block-based pitch/time library, while Compose is the vendor's proprietary low-latency framework.
+
 ## Current status
 
 The in-plugin dual-head shifter remains experimental. No candidate has yet passed the complete listening and measurement suite. The 20 ms window is provisional and must not be described as a validated improvement.
