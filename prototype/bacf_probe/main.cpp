@@ -261,6 +261,37 @@ double estimatePeak(const std::vector<float>& signal, int sampleRate,
     return (static_cast<double>(peakBin) + offset) * binHz;
 }
 
+double findStablePitchTime(const std::vector<float>& audio, int sampleRate,
+                            double attackSeconds, double endSeconds,
+                            double expectedHz, double toleranceCents)
+{
+    constexpr double windowSeconds = 0.100;
+    constexpr double hopSeconds = 0.005;
+    constexpr int requiredWindows = 3;
+    int consecutive = 0;
+
+    for (double start = attackSeconds; start + windowSeconds <= endSeconds;
+         start += hopSeconds)
+    {
+        const double measured = estimatePeak(audio, sampleRate, start,
+                                             start + windowSeconds, expectedHz);
+        const double cents = measured > 0.0
+            ? 1200.0 * std::log2(measured / expectedHz) : 9999.0;
+
+        if (std::abs(cents) <= toleranceCents)
+        {
+            if (++consecutive >= requiredWindows)
+                return start - attackSeconds - (requiredWindows - 1) * hopSeconds;
+        }
+        else
+        {
+            consecutive = 0;
+        }
+    }
+
+    return -1.0;
+}
+
 void reportPitch(const char* label, const std::vector<float>& audio, int sampleRate,
                  double start, double end, double inputHz, double ratio)
 {
@@ -333,6 +364,11 @@ int main(int argc, char** argv)
                   << "Output: " << outputPath.string() << "\n";
 
         reportPitch("Low E2", output, sampleRate, 0.55, 1.30, 82.4069, ratio);
+        const double e2LockMs = findStablePitchTime(
+            output, sampleRate, 0.25, 1.45, 82.4069 * ratio, 20.0);
+        std::cout << "Low E2 time to stable pitch (100 ms windows, 3 consecutive, +/-20 cents): "
+                  << (e2LockMs >= 0.0 ? e2LockMs * 1000.0 : -1.0)
+                  << " ms after attack (analysis estimate)\\n";
         reportPitch("A2", output, sampleRate, 1.80, 2.45, 110.0, ratio);
         reportPitch("E power chord E2", output, sampleRate, 3.05, 3.70, 82.4069, ratio);
         reportPitch("E power chord B2", output, sampleRate, 3.05, 3.70, 123.4708, ratio);
