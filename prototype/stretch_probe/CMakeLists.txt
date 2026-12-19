@@ -15,6 +15,7 @@ FetchContent_MakeAvailable(signalsmith-stretch)
 
 add_executable(retune_stretch_probe main.cpp)
 target_link_libraries(retune_stretch_probe PRIVATE signalsmith-stretch)
+target_include_directories(retune_stretch_probe PRIVATE ${signalsmith-stretch_SOURCE_DIR})
 
 if(MSVC)
     target_compile_options(retune_stretch_probe PRIVATE /O2 /bigobj)
