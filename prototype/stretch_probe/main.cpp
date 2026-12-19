@@ -85,27 +85,31 @@ float makeTestSample(double t)
     if (t < 0.5)
         return 0.0f;
 
-    // 0.5-1.5s: low E2, with a sharp pluck.
+    // 0.5-1.5s: clean 110Hz sine for objective pitch accuracy measurement.
     if (t < 1.5)
-        return pluck(t - 0.5, 82.4069, 0.75, 10);
+        return static_cast<float>(0.18 * std::sin(2.0 * pi * 110.0 * (t - 0.5)));
 
-    // 1.5-2.5s: A2.
+    // 1.5-2.5s: low E2, with a sharp pluck.
     if (t < 2.5)
-        return pluck(t - 1.5, 110.0, 0.65, 9);
+        return pluck(t - 1.5, 82.4069, 0.75, 10);
 
-    // 2.5-3.5s: E power chord (E2, B2, E3).
+    // 2.5-3.5s: A2.
     if (t < 3.5)
+        return pluck(t - 2.5, 110.0, 0.65, 9);
+
+    // 3.5-4.5s: E power chord (E2, B2, E3).
+    if (t < 4.5)
     {
-        const double local = t - 2.5;
+        const double local = t - 3.5;
         return pluck(local, 82.4069, 0.8, 7)
              + pluck(local, 123.4708, 0.8, 7)
              + pluck(local, 164.8138, 0.8, 6);
     }
 
-    // 3.5-4.5s: repeated low-note attacks approximating palm-muted pulses.
-    if (t < 4.5)
+    // 4.5-5.5s: repeated low-note attacks approximating palm-muted pulses.
+    if (t < 5.5)
     {
-        const double local = std::fmod(t - 3.5, 0.16);
+        const double local = std::fmod(t - 4.5, 0.16);
         if (local > 0.105)
             return 0.0f;
         return static_cast<float>(0.28 * std::exp(-local * 28.0)
@@ -113,6 +117,40 @@ float makeTestSample(double t)
     }
 
     return 0.0f;
+}
+
+double estimatePositiveCrossingFrequency(const std::vector<float>& signal,
+                                         int sampleRate,
+                                         double startSeconds,
+                                         double endSeconds)
+{
+    const int start = std::max(1, static_cast<int>(startSeconds * sampleRate));
+    const int end = std::min(static_cast<int>(signal.size()) - 1,
+                             static_cast<int>(endSeconds * sampleRate));
+    double firstCrossing = -1.0;
+    double lastCrossing = -1.0;
+    int crossingCount = 0;
+
+    for (int i = start; i < end; ++i)
+    {
+        const float a = signal[static_cast<std::size_t>(i - 1)];
+        const float b = signal[static_cast<std::size_t>(i)];
+        if (a <= 0.0f && b > 0.0f)
+        {
+            const double fraction = -static_cast<double>(a)
+                                    / (static_cast<double>(b) - a);
+            const double crossing = static_cast<double>(i - 1) + fraction;
+            if (firstCrossing < 0.0)
+                firstCrossing = crossing;
+            lastCrossing = crossing;
+            ++crossingCount;
+        }
+    }
+
+    if (crossingCount < 2 || lastCrossing <= firstCrossing)
+        return 0.0;
+
+    return (crossingCount - 1) * sampleRate / (lastCrossing - firstCrossing);
 }
 }
 
@@ -138,7 +176,7 @@ int main(int argc, char** argv)
         const int intervalSamples = std::max(16, blockSamples / 4);
         constexpr int hostBlock = 128;
         constexpr int channels = 2;
-        constexpr double durationSeconds = 5.0;
+        constexpr double durationSeconds = 6.0;
         const int totalSamples = static_cast<int>(sampleRate * durationSeconds);
 
         signalsmith::stretch::SignalsmithStretch<float> stretch(0x524554554e45);
@@ -178,6 +216,15 @@ int main(int argc, char** argv)
 
         writeFloatWav(outputPath, renderedL, renderedR, sampleRate);
 
+        // Measure in the steady middle of the 110Hz test tone, away from boundaries.
+        const double measuredFrequency =
+            estimatePositiveCrossingFrequency(renderedL, sampleRate, 0.70, 1.30);
+        const double expectedFrequency =
+            110.0 * std::pow(2.0, static_cast<double>(semitones) / 12.0);
+        const double pitchErrorCents = measuredFrequency > 0.0
+            ? 1200.0 * std::log2(measuredFrequency / expectedFrequency)
+            : 9999.0;
+
         const double elapsedMs =
             std::chrono::duration<double, std::milli>(end - begin).count();
         const double realtimePercent = 100.0 * elapsedMs / (durationSeconds * 1000.0);
@@ -188,6 +235,9 @@ int main(int argc, char** argv)
                   << (1000.0 * blockSamples / sampleRate) << " ms)\n"
                   << "Interval: " << intervalSamples << " samples\n"
                   << "Transpose: " << semitones << " semitones\n"
+                  << "Pitch test expected: " << expectedFrequency << " Hz\n"
+                  << "Pitch test measured: " << measuredFrequency << " Hz\n"
+                  << "Pitch error: " << pitchErrorCents << " cents\n"
                   << "Split computation: " << (splitComputation ? "on" : "off") << "\n"
                   << "Input latency: " << stretch.inputLatency() << " samples\n"
                   << "Output latency: " << stretch.outputLatency() << " samples\n"
