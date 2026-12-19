@@ -234,7 +234,6 @@ int main(int argc, char** argv)
 
         const int blockSamples = std::max(64, static_cast<int>(std::lround(sampleRate * blockMs / 1000.0)));
         const int intervalSamples = std::max(16, blockSamples / 4);
-        constexpr int hostBlock = 128;
         constexpr int channels = 2;
         constexpr double durationSeconds = 7.0;
         const int totalSamples = static_cast<int>(sampleRate * durationSeconds);
@@ -305,7 +304,7 @@ int main(int argc, char** argv)
                   << (1000.0 * (stretch.inputLatency() + stretch.outputLatency()) / sampleRate)
                   << " ms)\n"
                   << "Offline processing time: " << elapsedMs << " ms\n"
-                  << "Realtime CPU estimate: " << realtimePercent << "% of one core\n";
+                  << "Offline processing load estimate: " << realtimePercent << "% of one core\n";
         return 0;
     }
     catch (const std::exception& e)
