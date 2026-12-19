@@ -86,31 +86,35 @@ float makeTestSample(double t)
     if (t < 0.5)
         return 0.0f;
 
-    // 0.5-2.5s: long clean 110Hz sine for high-resolution spectral pitch measurement.
-    if (t < 2.5)
-        return static_cast<float>(0.18 * std::sin(2.0 * pi * 110.0 * (t - 0.5)));
+    // 0.5-2.0s: low E2 sine for low-register pitch accuracy.
+    if (t < 2.0)
+        return static_cast<float>(0.18 * std::sin(2.0 * pi * 82.4069 * (t - 0.5)));
 
-    // 2.5-3.5s: low E2, with a sharp pluck.
+    // 2.0-3.5s: A2 sine for a second pitch-accuracy reference.
     if (t < 3.5)
-        return pluck(t - 2.5, 82.4069, 0.75, 10);
+        return static_cast<float>(0.18 * std::sin(2.0 * pi * 110.0 * (t - 2.0)));
 
-    // 3.5-4.5s: A2.
+    // 3.5-4.5s: low E2, with a sharp pluck.
     if (t < 4.5)
-        return pluck(t - 3.5, 110.0, 0.65, 9);
+        return pluck(t - 3.5, 82.4069, 0.75, 10);
 
-    // 4.5-5.5s: E power chord (E2, B2, E3).
+    // 4.5-5.5s: A2.
     if (t < 5.5)
+        return pluck(t - 4.5, 110.0, 0.65, 9);
+
+    // 5.5-6.5s: E power chord (E2, B2, E3).
+    if (t < 6.5)
     {
-        const double local = t - 4.5;
+        const double local = t - 5.5;
         return pluck(local, 82.4069, 0.8, 7)
              + pluck(local, 123.4708, 0.8, 7)
              + pluck(local, 164.8138, 0.8, 6);
     }
 
-    // 5.5-6.5s: repeated low-note attacks approximating palm-muted pulses.
-    if (t < 6.5)
+    // 6.5-7.5s: repeated low-note attacks approximating palm-muted pulses.
+    if (t < 7.5)
     {
-        const double local = std::fmod(t - 5.5, 0.16);
+        const double local = std::fmod(t - 6.5, 0.16);
         if (local > 0.105)
             return 0.0f;
         return static_cast<float>(0.28 * std::exp(-local * 28.0)
@@ -235,7 +239,7 @@ int main(int argc, char** argv)
         const int blockSamples = std::max(64, static_cast<int>(std::lround(sampleRate * blockMs / 1000.0)));
         const int intervalSamples = std::max(16, blockSamples / 4);
         constexpr int channels = 2;
-        constexpr double durationSeconds = 7.0;
+        constexpr double durationSeconds = 8.0;
         const int totalSamples = static_cast<int>(sampleRate * durationSeconds);
 
         signalsmith::stretch::SignalsmithStretch<float> stretch(0x524554554e45);
@@ -272,16 +276,19 @@ int main(int argc, char** argv)
 
         writeFloatWav(outputPath, renderedL, renderedR, sampleRate);
 
-        // FFT the steady middle of the long 110Hz tone. The 1.5s window gives
-        // fine resolution at the 55Hz target and ignores the segment boundaries.
-        const double measuredFrequency =
-            estimateSpectralPeakFrequency(renderedL, sampleRate, 0.80, 2.30,
-                                          110.0 * std::pow(2.0, static_cast<double>(semitones) / 12.0));
-        const double expectedFrequency =
-            110.0 * std::pow(2.0, static_cast<double>(semitones) / 12.0);
-        const double pitchErrorCents = measuredFrequency > 0.0
-            ? 1200.0 * std::log2(measuredFrequency / expectedFrequency)
-            : 9999.0;
+        // Measure two steady guitar-register tones, away from segment boundaries.
+        const double transposeFactor = std::pow(2.0, static_cast<double>(semitones) / 12.0);
+        const double expectedLowE = 82.4069 * transposeFactor;
+        const double measuredLowE =
+            estimateSpectralPeakFrequency(renderedL, sampleRate, 0.80, 1.70, expectedLowE);
+        const double lowEErrorCents = measuredLowE > 0.0
+            ? 1200.0 * std::log2(measuredLowE / expectedLowE) : 9999.0;
+
+        const double expectedA = 110.0 * transposeFactor;
+        const double measuredA =
+            estimateSpectralPeakFrequency(renderedL, sampleRate, 2.30, 3.20, expectedA);
+        const double aErrorCents = measuredA > 0.0
+            ? 1200.0 * std::log2(measuredA / expectedA) : 9999.0;
 
         const double elapsedMs =
             std::chrono::duration<double, std::milli>(end - begin).count();
@@ -293,9 +300,12 @@ int main(int argc, char** argv)
                   << (1000.0 * blockSamples / sampleRate) << " ms)\n"
                   << "Interval: " << intervalSamples << " samples\n"
                   << "Transpose: " << semitones << " semitones\n"
-                  << "Pitch test expected: " << expectedFrequency << " Hz\n"
-                  << "Pitch test measured: " << measuredFrequency << " Hz\n"
-                  << "Pitch error: " << pitchErrorCents << " cents\n"
+                  << "Low E2 pitch expected: " << expectedLowE << " Hz\n"
+                  << "Low E2 pitch measured: " << measuredLowE << " Hz\n"
+                  << "Low E2 pitch error: " << lowEErrorCents << " cents\n"
+                  << "A2 pitch expected: " << expectedA << " Hz\n"
+                  << "A2 pitch measured: " << measuredA << " Hz\n"
+                  << "A2 pitch error: " << aErrorCents << " cents\n"
                   << "Split computation: " << (splitComputation ? "on" : "off") << "\n"
                   << "Input latency: " << stretch.inputLatency() << " samples\n"
                   << "Output latency: " << stretch.outputLatency() << " samples\n"
