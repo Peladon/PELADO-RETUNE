@@ -1,7 +1,7 @@
 # RE-TUNE
 **A low-tuning VST3 pitch transposer for Windows by UNDER MUSIC AUDIO.**
 
-RE-TUNE is an original JUCE-based project for guitar and bass. It is independently developed and is not affiliated with or a copy of PolyChrome DSP or HyperTune.
+RE-TUNE is an original JUCE-based project for the user's personal use on a Windows computer. It is not being developed for commercial release or public distribution. It is independently developed and is not affiliated with or a copy of PolyChrome DSP or HyperTune.
 
 ## Current engineering prototype
 
