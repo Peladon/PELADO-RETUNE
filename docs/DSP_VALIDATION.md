@@ -108,3 +108,22 @@ Both independent probes now use matching clean guitar/bass passages. The shared 
 The first BACF guitar-only run (workflow 50498001634) compiled and completed successfully. It reported about 0.34-0.48% offline processing load on the hosted Windows runner, with nominal 10/20 ms settings reporting approximately 11/21 ms attack latency. Isolated-note frequency estimates were very close to target, but some open-chord component estimates differed by several cents and one Open G component by roughly 10-11 cents. These are preliminary synthetic-signal results only, not real-time CPU measurements and not proof of musical quality. The updated BACF run includes bass and must be evaluated separately.
 
 The expanded clean-bass runs are tracked by workflows 50498381505 (BACF) and 50498384575 (Signalsmith Stretch). Do not integrate either candidate based on a successful build alone. Compare low-register pitch accuracy, chord note preservation, transient behavior, latency and real-time CPU under the same clean DI input.
+
+
+## Separate VST3 products and first guitar-focused comparison (2026-12-19)
+
+The Windows Release workflow now builds two separate VST3 bundles from the shared codebase:
+- `RE-TUNE GUITAR.vst3`, manufacturer/product identity `Under Music Audio / RE-TUNE GUITAR`.
+- `RE-TUNE BASS.vst3`, manufacturer/product identity `Under Music Audio / RE-TUNE BASS`.
+
+Workflow run: 50498928612, commit `bfe801af4fffb0fccb0f29bdac2813934bdf8c3f`. Both build targets completed successfully and the uploaded artifact (ID 17314206436, 5,479,979 bytes) contains both x64 Windows VST3 bundles. This is a packaging/build milestone only. The BASS compile definition currently changes product identity; it does not yet select a bass-specific DSP implementation.
+
+A closer inspection of the expanded BACF clean-DI benchmark (workflow 50498381505, artifact ID 17313688365) supports a guitar-first investigation:
+- Isolated synthetic guitar E2 and A2 tests were extremely close to the expected frequencies at both 44.1 and 48 kHz, for -12 and +12 semitones.
+- An independent FFT re-check of the rendered chord passages found most guitar chord components within a few cents, but some components in the octave-down open E/open G tests were around 10-14 cents off. Octave-up guitar chord components were generally closer, with several around 2-5 cents.
+- The BACF probe's 10 ms latency target reported about 11 ms attack latency; the 20 ms target reported about 21 ms. The hosted-runner offline timing estimate was below 0.5% of one core, but is not a real-time DAW CPU result.
+- The synthetic low-B bass power chord did not preserve its expected fundamentals reliably in the BACF render. Do not select BACF for BASS from the excellent isolated-note results alone.
+
+Signalsmith Stretch's expanded clean-DI sweep (workflow 50498384575, artifact ID 17313519749) continued to show substantial and inconsistent pitch errors in both guitar and bass passages. Its tested configurations remain rejected for integration.
+
+Decision for the next development stage: focus on the GUITAR profile first, using BACF only as a candidate for further validation, not as the chosen production engine. Add more clean guitar DI material and stronger polyphonic/transient measurements before integrating it. Keep the BASS plugin as a separate product target, but do not claim that it has a dedicated or validated bass engine yet. The current in-plugin dual-head shifter remains experimental and is not promoted to production status.
