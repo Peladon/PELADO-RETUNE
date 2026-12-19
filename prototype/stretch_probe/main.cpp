@@ -212,6 +212,8 @@ double estimateSpectralPeakFrequency(const std::vector<float>& signal,
     return (static_cast<double>(peakBin) + offset) * binHz;
 }
 
+} // namespace
+
 int main(int argc, char** argv)
 {
     try
