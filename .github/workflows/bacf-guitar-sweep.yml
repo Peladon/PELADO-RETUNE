@@ -1,0 +1,48 @@
+name: BACF Guitar Semitone Sweep (Clean DI)
+on:
+  push:
+    paths:
+      - "prototype/bacf_probe/**"
+      - ".github/workflows/bacf-guitar-sweep.yml"
+  pull_request:
+    paths:
+      - "prototype/bacf_probe/**"
+      - ".github/workflows/bacf-guitar-sweep.yml"
+  workflow_dispatch:
+
+jobs:
+  build-windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Configure probe
+        run: cmake -S prototype/bacf_probe -B build/bacf-probe -A x64
+      - name: Build probe
+        run: cmake --build build/bacf-probe --config Release
+      - name: Run guitar semitone sweep with clean DI
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = "Stop"
+          $exe = "build/bacf-probe/Release/retune_bacf_probe.exe"
+          $outDir = "build/bacf-probe/guitar-sweep"
+          New-Item -ItemType Directory -Force -Path $outDir | Out-Null
+          $log = Join-Path $outDir "guitar-sweep-results.txt"
+          foreach ($rate in @(44100, 48000)) {
+            foreach ($shift in @(-12, -7, -5, -1, 0, 1, 5, 7, 12)) {
+              $latency = 10
+              $tag = "$($rate)_$($latency)ms_$($shift)st"
+              $wav = Join-Path $outDir "$($tag).wav"
+              "=== $tag ===" | Tee-Object -FilePath $log -Append
+              & $exe $rate $shift $latency $wav 2>&1 | Tee-Object -FilePath $log -Append
+              if ($LASTEXITCODE -ne 0) {
+                throw "BACF guitar sweep failed for $tag (exit $LASTEXITCODE)"
+              }
+            }
+          }
+      - name: Upload clean-DI semitone sweep
+        uses: actions/upload-artifact@v4
+        with:
+          name: RE-TUNE-BACF-Guitar-Semitone-Sweep
+          path: build/bacf-probe/guitar-sweep/
+          if-no-files-found: error
+          retention-days: 14
