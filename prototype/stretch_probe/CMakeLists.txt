@@ -15,7 +15,7 @@ FetchContent_MakeAvailable(signalsmith-stretch)
 
 # Test-only extension: expose Signalsmith's existing STFT window-warp parameter
 # so the probe can measure latency/accuracy trade-offs without changing the VST3.
-set(STRETCH_HEADER "${signalsmith-stretch_SOURCE_DIR}/include/signalsmith-stretch/signalsmith-stretch.h")
+set(STRETCH_HEADER "${signalsmith-stretch_SOURCE_DIR}/signalsmith-stretch.h")
 file(READ "${STRETCH_HEADER}" STRETCH_SOURCE)
 set(STRETCH_ANCHOR "void setTransposeFactor(Sample multiplier, Sample tonalityLimit=0) {")
 string(FIND "${STRETCH_SOURCE}" "${STRETCH_ANCHOR}" STRETCH_ANCHOR_INDEX)
