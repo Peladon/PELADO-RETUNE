@@ -10,7 +10,7 @@ ReTuneAudioProcessor::ReTuneAudioProcessor()
 ReTuneAudioProcessor::APVTS::ParameterLayout ReTuneAudioProcessor::createParameterLayout()
 {
     APVTS::ParameterLayout p;
-    p.add (std::make_unique<juce::AudioParameterFloat>("transpose", "Transpose", juce::NormalisableRange<float>(-12.0f, 0.0f, 1.0f), 0.0f));
+    p.add (std::make_unique<juce::AudioParameterFloat>("transpose", "Transpose", juce::NormalisableRange<float>(-12.0f, 12.0f, 1.0f), 0.0f));
     p.add (std::make_unique<juce::AudioParameterFloat>("blend", "Blend", 0.0f, 1.0f, 1.0f));
     p.add (std::make_unique<juce::AudioParameterFloat>("focus", "Focus Drive", 0.0f, 1.0f, 0.15f));
     p.add (std::make_unique<juce::AudioParameterFloat>("threshold", "Threshold", -80.0f, 0.0f, -55.0f));
