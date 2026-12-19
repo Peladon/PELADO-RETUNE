@@ -86,6 +86,15 @@ float chord(double t, const std::vector<double>& notes, double decay, int harmon
     return static_cast<float>(value / std::max<std::size_t>(1, notes.size()));
 }
 
+float strummedChord(double t, const std::vector<double>& notes,
+                     double spacing, double decay, int harmonics)
+{
+    double value = 0.0;
+    for (std::size_t i = 0; i < notes.size(); ++i)
+        value += pluck(t - spacing * static_cast<double>(i), notes[i], decay, harmonics);
+    return static_cast<float>(value / std::max<std::size_t>(1, notes.size()));
+}
+
 float makeSample(double t)
 {
     if (t < 0.25)
@@ -152,6 +161,17 @@ float makeSample(double t)
             return 0.0f;
         return pluck(local, 61.7354, 0.050, 8); // Repeated palm-muted B1
     }
+
+    // Slightly staggered clean strums: 2.5 ms between strings, as a real pick
+    // sweep would produce. This tests repeated transient detection in chords.
+    if (t < 18.50)
+        return strummedChord(t - 17.00,
+            {82.4069, 123.4708, 164.8138, 207.6523, 246.9417, 329.6276},
+            0.0025, 1.20, 7); // Strummed open E
+    if (t < 20.00)
+        return strummedChord(t - 18.50,
+            {98.0000, 123.4708, 146.8324, 196.0000, 246.9417, 293.6648},
+            0.0025, 1.15, 7); // Strummed open G
 
     return 0.0f;
 }
@@ -270,7 +290,7 @@ int main(int argc, char** argv)
         if (maxLatencyMs < 0.0 || maxLatencyMs > 50.0)
             throw std::runtime_error("Maximum latency must be between 0 and 50 ms.");
 
-        constexpr double durationSeconds = 17.0;
+        constexpr double durationSeconds = 20.0;
         const int totalSamples = static_cast<int>(sampleRate * durationSeconds);
         const float ratio = std::pow(2.0f, semitones / 12.0f);
         std::vector<float> input(static_cast<std::size_t>(totalSamples));
@@ -343,6 +363,10 @@ int main(int argc, char** argv)
         reportPitch("Low-B guitar power chord B1", output, sampleRate, 14.05, 14.70, 61.7354, ratio);
         reportPitch("Low-B guitar power chord F#2", output, sampleRate, 14.05, 14.70, 92.4986, ratio);
         reportPitch("Low-B guitar power chord B2", output, sampleRate, 14.05, 14.70, 123.4708, ratio);
+        reportPitch("Strummed open E G#3", output, sampleRate, 17.70, 18.30, 207.6523, ratio);
+        reportPitch("Strummed open E B3", output, sampleRate, 17.70, 18.30, 246.9417, ratio);
+        reportPitch("Strummed open G B2", output, sampleRate, 19.20, 19.80, 123.4708, ratio);
+        reportPitch("Strummed open G D3", output, sampleRate, 19.20, 19.80, 146.8324, ratio);
         // Palm-muted bursts are retained in the WAV for transient listening;
         // their short duration is not suitable for this FFT pitch estimator.
 
