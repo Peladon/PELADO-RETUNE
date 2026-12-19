@@ -121,6 +121,19 @@ float makeTestSample(double t)
                                   * std::sin(2.0 * pi * 82.4069 * local));
     }
 
+    // Clean bass DI-style passages matching the BACF probe.
+    // No clipping, amp simulation, saturation or distortion is applied.
+    if (t < 8.75)
+        return pluck(t - 7.5, 30.8677, 1.55, 12); // B0
+    if (t < 10.0)
+        return pluck(t - 8.75, 41.2034, 1.45, 12); // E1
+    if (t < 11.25)
+        return pluck(t - 10.0, 55.0000, 1.35, 11); // A1
+    if (t < 12.5)
+        return pluck(t - 11.25, 30.8677, 1.45, 10)
+             + pluck(t - 11.25, 46.2493, 1.45, 10)
+             + pluck(t - 11.25, 61.7354, 1.45, 9); // B power chord
+
     return 0.0f;
 }
 
@@ -240,7 +253,7 @@ int main(int argc, char** argv)
         const int blockSamples = std::max(64, static_cast<int>(std::lround(sampleRate * blockMs / 1000.0)));
         const int intervalSamples = std::max(16, blockSamples / 4);
         constexpr int channels = 2;
-        constexpr double durationSeconds = 8.0;
+        constexpr double durationSeconds = 13.0;
         const int totalSamples = static_cast<int>(sampleRate * durationSeconds);
 
         signalsmith::stretch::SignalsmithStretch<float> stretch(0x524554554e45);
@@ -292,11 +305,30 @@ int main(int argc, char** argv)
         const double aErrorCents = measuredA > 0.0
             ? 1200.0 * std::log2(measuredA / expectedA) : 9999.0;
 
+        const double expectedBassB = 30.8677 * transposeFactor;
+        const double measuredBassB =
+            estimateSpectralPeakFrequency(renderedL, sampleRate, 7.80, 8.55, expectedBassB);
+        const double bassBErrorCents = measuredBassB > 0.0
+            ? 1200.0 * std::log2(measuredBassB / expectedBassB) : 9999.0;
+
+        const double expectedBassE = 41.2034 * transposeFactor;
+        const double measuredBassE =
+            estimateSpectralPeakFrequency(renderedL, sampleRate, 9.05, 9.80, expectedBassE);
+        const double bassEErrorCents = measuredBassE > 0.0
+            ? 1200.0 * std::log2(measuredBassE / expectedBassE) : 9999.0;
+
+        const double expectedBassA = 55.0 * transposeFactor;
+        const double measuredBassA =
+            estimateSpectralPeakFrequency(renderedL, sampleRate, 10.30, 11.05, expectedBassA);
+        const double bassAErrorCents = measuredBassA > 0.0
+            ? 1200.0 * std::log2(measuredBassA / expectedBassA) : 9999.0;
+
         const double elapsedMs =
             std::chrono::duration<double, std::milli>(end - begin).count();
         const double realtimePercent = 100.0 * elapsedMs / (durationSeconds * 1000.0);
 
-        std::cout << "Output: " << outputPath.string() << "\n"
+        std::cout << "Input: clean DI-style synthetic guitar and bass; no clipping, amp or distortion\n"
+                  << "Output: " << outputPath.string() << "\n"
                   << "Sample rate: " << sampleRate << " Hz\n"
                   << "Block: " << blockSamples << " samples ("
                   << (1000.0 * blockSamples / sampleRate) << " ms)\n"
@@ -309,6 +341,15 @@ int main(int argc, char** argv)
                   << "A2 pitch expected: " << expectedA << " Hz\n"
                   << "A2 pitch measured: " << measuredA << " Hz\n"
                   << "A2 pitch error: " << aErrorCents << " cents\n"
+                  << "Bass B0 pitch expected: " << expectedBassB << " Hz\n"
+                  << "Bass B0 pitch measured: " << measuredBassB << " Hz\n"
+                  << "Bass B0 pitch error: " << bassBErrorCents << " cents\n"
+                  << "Bass E1 pitch expected: " << expectedBassE << " Hz\n"
+                  << "Bass E1 pitch measured: " << measuredBassE << " Hz\n"
+                  << "Bass E1 pitch error: " << bassEErrorCents << " cents\n"
+                  << "Bass A1 pitch expected: " << expectedBassA << " Hz\n"
+                  << "Bass A1 pitch measured: " << measuredBassA << " Hz\n"
+                  << "Bass A1 pitch error: " << bassAErrorCents << " cents\n"
                   << "Split computation: " << (splitComputation ? "on" : "off") << "\n"
                   << "Input latency: " << stretch.inputLatency() << " samples\n"
                   << "Output latency: " << stretch.outputLatency() << " samples\n"
