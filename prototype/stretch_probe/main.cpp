@@ -243,36 +243,33 @@ int main(int argc, char** argv)
         stretch.configure(channels, blockSamples, intervalSamples, splitComputation);
         stretch.setTransposeSemitones(semitones);
 
-        std::vector<float> inputL(hostBlock), inputR(hostBlock);
-        std::vector<float> outputL(hostBlock), outputR(hostBlock);
+        // Use Signalsmith's exact() helper for the accuracy reference. It performs
+        // the documented output pre-roll, process pass, and tail flush so the
+        // measured audio is aligned to the start/end of the source signal.
+        std::vector<float> inputL(static_cast<std::size_t>(totalSamples));
+        std::vector<float> inputR(static_cast<std::size_t>(totalSamples));
+        std::vector<float> renderedL(static_cast<std::size_t>(totalSamples));
+        std::vector<float> renderedR(static_cast<std::size_t>(totalSamples));
         std::array<const float*, channels> inputPointers{};
         std::array<float*, channels> outputPointers{};
 
-        std::vector<float> renderedL;
-        std::vector<float> renderedR;
-        renderedL.reserve(static_cast<std::size_t>(totalSamples));
-        renderedR.reserve(static_cast<std::size_t>(totalSamples));
+        for (int i = 0; i < totalSamples; ++i)
+        {
+            const double t = static_cast<double>(i) / sampleRate;
+            const float s = makeTestSample(t);
+            inputL[static_cast<std::size_t>(i)] = s;
+            inputR[static_cast<std::size_t>(i)] = s;
+        }
+
+        inputPointers = { inputL.data(), inputR.data() };
+        outputPointers = { renderedL.data(), renderedR.data() };
 
         const auto begin = std::chrono::steady_clock::now();
-        for (int offset = 0; offset < totalSamples; offset += hostBlock)
-        {
-            const int count = std::min(hostBlock, totalSamples - offset);
-            for (int i = 0; i < count; ++i)
-            {
-                const double t = static_cast<double>(offset + i) / sampleRate;
-                const float s = makeTestSample(t);
-                inputL[static_cast<std::size_t>(i)] = s;
-                inputR[static_cast<std::size_t>(i)] = s;
-            }
-
-            inputPointers = { inputL.data(), inputR.data() };
-            outputPointers = { outputL.data(), outputR.data() };
-            stretch.process(inputPointers.data(), count, outputPointers.data(), count);
-
-            renderedL.insert(renderedL.end(), outputL.begin(), outputL.begin() + count);
-            renderedR.insert(renderedR.end(), outputR.begin(), outputR.begin() + count);
-        }
+        const bool rendered = stretch.exact(inputPointers.data(), totalSamples,
+                                            outputPointers.data(), totalSamples);
         const auto end = std::chrono::steady_clock::now();
+        if (!rendered)
+            throw std::runtime_error("Signalsmith exact() could not render this test buffer.");
 
         writeFloatWav(outputPath, renderedL, renderedR, sampleRate);
 
