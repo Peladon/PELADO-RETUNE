@@ -88,12 +88,14 @@ void ReTuneAudioProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce:
         auto& state = pitch[(size_t)c];
         for (int i = 0; i < n; ++i)
         {
-            const float semis = transposeSmooth.getNextValue();
-            const float wetMix = wetSmooth.getNextValue();
+            // Advance shared smoothers once per sample, then reuse the same values
+            // for every channel so stereo pitch and gain remain perfectly linked.
+            const float semis = (c == 0 ? transposeSmooth.getNextValue() : transposeSmooth.getCurrentValue());
+            const float wetMix = (c == 0 ? wetSmooth.getNextValue() : wetSmooth.getCurrentValue());
             const float dryMix = 1.0f - wetMix;
-            const float inGain = inputGainSmooth.getNextValue();
-            const float outGain = outputGainSmooth.getNextValue();
-            const float focus = focusSmooth.getNextValue();
+            const float inGain = (c == 0 ? inputGainSmooth.getNextValue() : inputGainSmooth.getCurrentValue());
+            const float outGain = (c == 0 ? outputGainSmooth.getNextValue() : outputGainSmooth.getCurrentValue());
+            const float focus = (c == 0 ? focusSmooth.getNextValue() : focusSmooth.getCurrentValue());
             const float ratio = std::pow (2.0f, semis / 12.0f);
             const float input = data[i] * inGain;
             const float original = data[i];
