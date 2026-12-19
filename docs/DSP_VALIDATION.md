@@ -127,3 +127,19 @@ A closer inspection of the expanded BACF clean-DI benchmark (workflow 5049838150
 Signalsmith Stretch's expanded clean-DI sweep (workflow 50498384575, artifact ID 17313519749) continued to show substantial and inconsistent pitch errors in both guitar and bass passages. Its tested configurations remain rejected for integration.
 
 Decision for the next development stage: focus on the GUITAR profile first, using BACF only as a candidate for further validation, not as the chosen production engine. Add more clean guitar DI material and stronger polyphonic/transient measurements before integrating it. Keep the BASS plugin as a separate product target, but do not claim that it has a dedicated or validated bass engine yet. The current in-plugin dual-head shifter remains experimental and is not promoted to production status.
+
+
+## BACF latency sweep and expanded chord analysis (2026-12-19)
+
+The BACF latency sweep workflow (run 50500037318, commit `4d6958085d81b6b31059c90379398061788ef50c`) completed successfully for 44.1/48 kHz, nominal latency targets 0/5/10/15/20 ms and transpose -12/-5/0/+5/+12. The reported attack latency was approximately 1/6/11/16/21 ms respectively. These are library-reported algorithmic values, not end-to-end host/interface measurements. Offline runner timing remained below 0.5% of one core and is not a real-time CPU measurement.
+
+The frequency-error measurements did not show a consistent improvement from increasing the configured latency. For the tested guitar chord components, the worst measured errors across the semitone sweep remained about 10-11 cents at -12 semitones, about 3-4 cents at -5, around 2-3 cents at +5 and around 5-6 cents at +12. The same -12 errors appeared across the latency settings. This means the latency control cannot be assumed to fix the current chord-tracking weakness.
+
+The probe was then expanded to measure every fundamental in the synthetic E power, open E and open G chords, rather than only two selected notes. The expanded benchmark (workflow 50500522070, artifact ID 17314139242) confirms:
+- E power chord components remained close to target, generally within about 1.5 cents.
+- The octave-down open E G#3 component was about +12.6 to +13.4 cents off at 44.1/48 kHz.
+- The octave-down open G chord had several components around 6-10 cents off.
+- At +12 semitones, the open E G#3 component was about -6.3 to -6.7 cents off; open G components included errors around 5 cents.
+- The open-chord weaknesses were consistent at nominal 10 and 20 ms, so simply increasing the configured latency did not resolve them.
+
+Decision: BACF remains a plausible GUITAR research candidate because isolated notes and power chords are strong, but it is not accepted as the production engine. Open-chord note preservation at the octave extremes still fails the current quality target. Continue testing with richer chord metrics and real recorded clean DI; do not integrate BACF into the main plugin yet. The BASS decision remains separate and unresolved.
