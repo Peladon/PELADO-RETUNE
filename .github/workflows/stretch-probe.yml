@@ -1,0 +1,22 @@
+name: Stretch DSP Probe
+
+on:
+  push:
+    paths:
+      - "prototype/stretch_probe/**"
+      - ".github/workflows/stretch-probe.yml"
+  pull_request:
+    paths:
+      - "prototype/stretch_probe/**"
+      - ".github/workflows/stretch-probe.yml"
+  workflow_dispatch:
+
+jobs:
+  build-windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Configure probe
+        run: cmake -S prototype/stretch_probe -B build/stretch-probe -A x64
+      - name: Build probe
+        run: cmake --build build/stretch-probe --config Release
