@@ -27,6 +27,19 @@ void ReTuneAudioProcessor::prepareToPlay (double sampleRate, int)
 {
     sr = sampleRate;
     delaySize = juce::jmax (4096, (int) (sr * 0.12));
+
+    // Smooth user-controlled changes to avoid pitch and gain discontinuities.
+    transposeSmooth.reset (sr, 0.02);
+    wetSmooth.reset (sr, 0.01);
+    inputGainSmooth.reset (sr, 0.01);
+    outputGainSmooth.reset (sr, 0.01);
+    focusSmooth.reset (sr, 0.01);
+    transposeSmooth.setCurrentAndTargetValue (parameters.getRawParameterValue("transpose")->load());
+    wetSmooth.setCurrentAndTargetValue (parameters.getRawParameterValue("blend")->load()
+                                      * parameters.getRawParameterValue("mix")->load());
+    inputGainSmooth.setCurrentAndTargetValue (juce::Decibels::decibelsToGain (parameters.getRawParameterValue("input")->load()));
+    outputGainSmooth.setCurrentAndTargetValue (juce::Decibels::decibelsToGain (parameters.getRawParameterValue("output")->load()));
+    focusSmooth.setCurrentAndTargetValue (parameters.getRawParameterValue("focus")->load());
     for (auto& ch : pitch)
     {
         ch.delay.setSize (1, delaySize);
@@ -57,20 +70,17 @@ void ReTuneAudioProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce:
     juce::ScopedNoDenormals noDenormals;
     const int channels = juce::jmin (2, buffer.getNumChannels());
     const int n = buffer.getNumSamples();
-    const float semis = parameters.getRawParameterValue("transpose")->load();
-    const float blend = parameters.getRawParameterValue("blend")->load();
-    const float mix = parameters.getRawParameterValue("mix")->load();
-    const float focus = parameters.getRawParameterValue("focus")->load();
+    transposeSmooth.setTargetValue (parameters.getRawParameterValue("transpose")->load());
+    wetSmooth.setTargetValue (parameters.getRawParameterValue("blend")->load()
+                            * parameters.getRawParameterValue("mix")->load());
+    inputGainSmooth.setTargetValue (juce::Decibels::decibelsToGain (parameters.getRawParameterValue("input")->load()));
+    outputGainSmooth.setTargetValue (juce::Decibels::decibelsToGain (parameters.getRawParameterValue("output")->load()));
+    focusSmooth.setTargetValue (parameters.getRawParameterValue("focus")->load());
     const float threshold = parameters.getRawParameterValue("threshold")->load();
     const float gateAmount = parameters.getRawParameterValue("amount")->load();
     const float denoise = parameters.getRawParameterValue("denoise")->load();
-    const float inGain = juce::Decibels::decibelsToGain(parameters.getRawParameterValue("input")->load());
-    const float outGain = juce::Decibels::decibelsToGain(parameters.getRawParameterValue("output")->load());
     const bool effectOn = parameters.getRawParameterValue("effectOn")->load() > 0.5f;
-    const float ratio = std::pow (2.0f, semis / 12.0f);
     const float gateOpen = juce::Decibels::decibelsToGain (threshold);
-    const float wetMix = blend * mix;
-    const float dryMix = 1.0f - wetMix;
 
     for (int c = 0; c < channels; ++c)
     {
@@ -78,6 +88,13 @@ void ReTuneAudioProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce:
         auto& state = pitch[(size_t)c];
         for (int i = 0; i < n; ++i)
         {
+            const float semis = transposeSmooth.getNextValue();
+            const float wetMix = wetSmooth.getNextValue();
+            const float dryMix = 1.0f - wetMix;
+            const float inGain = inputGainSmooth.getNextValue();
+            const float outGain = outputGainSmooth.getNextValue();
+            const float focus = focusSmooth.getNextValue();
+            const float ratio = std::pow (2.0f, semis / 12.0f);
             const float input = data[i] * inGain;
             const float original = data[i];
             const float level = std::abs(input);
@@ -92,8 +109,9 @@ void ReTuneAudioProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce:
             state.denoiseGain += (targetDenoise - state.denoiseGain) * 0.003f;
 
             state.delay.setSample (0, state.write, input);
-            // Two crossfaded delay taps create a compact real-time pitch-down shifter.
-            // The 35 ms window is a deliberate latency/quality compromise for live playing.
+            // Two continuously crossfaded delay taps provide a low-latency
+            // time-domain pitch shift. Parameter smoothing above keeps ratio changes
+            // continuous while the delay heads maintain their phase trajectories.
             constexpr float windowSeconds = 0.035f;
             const float window = (float)(windowSeconds * sr);
             const float advance = 1.0f - ratio;
