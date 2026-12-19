@@ -161,3 +161,19 @@ A review of the upstream Q v1.6-beta.1 BACF Pitch Shifter reference clarifies an
 This explains why choosing a nominal 0 ms setting purely from the `latency()` report would be misleading for the product. The next probe should measure time-to-correct-pitch after the attack, separately from attack audibility and the library's maximum-latency accessor. The current frequency tests analyze settled portions of chords and do not yet measure that transition directly.
 
 Reference: Q Audio DSP Library v1.6-beta.1, BACF Pitch Shifter documentation: https://cycfi.github.io/q/q/v1.6/reference/pitch_shifting/bacf_pitch_shifter.html
+
+
+## Expanded semitone sweep and attack-lock measurement (2026-12-19)
+
+The clean-DI guitar semitone sweep (workflow 50500887453, artifact ID 17315201395) completed successfully at 44.1 and 48 kHz, with a nominal 10 ms BACF latency setting and shifts -12, -7, -5, -1, 0, +1, +5, +7 and +12.
+
+Steady-state results:
+- The E power chord and Drop-D / low-B guitar power chords generally remained within roughly 1.5 cents in the tested windows.
+- The open E chord's G#3 component was the most repeatable weak point: approximately +13.4 cents at -12 semitones, +6.3 to +6.7 cents at +12, and smaller but still measurable errors at +5/+7.
+- The open G chord had additional component errors, most clearly around +/-5 cents at several transpositions.
+- The strummed-open-G B2 FFT estimate showed large inconsistent errors in some 44.1 kHz cases but not the corresponding 48 kHz cases. This suggests the current single-peak FFT estimator can select the wrong spectral component during overlapping strummed notes; those isolated large values must not be treated as confirmed pitch-shifter errors until a multi-pitch/time-varying estimator or listening confirms them.
+- At 0 semitones, the rendered output remains essentially unity/accurate, as expected.
+
+The sweep confirms BACF is promising for power chords and near-unity shifts, but the current evidence is not strong enough to approve it across the full +/-12 range on open chords. The strummed-chord measurement method also needs improvement before final decisions.
+
+A new analysis metric was added in commit `6bce32b6eeb7f641733c1d84f749332157f17ff4`: time from a clean E2 attack until the estimated output pitch remains within +/-20 cents for three consecutive 100 ms windows (5 ms hop). This is explicitly an analysis estimate, not the plugin's reported latency or an end-to-end real-time measurement. It will help distinguish audible attack passthrough from the time at which the pitch has actually settled.
