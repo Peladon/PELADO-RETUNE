@@ -1,0 +1,206 @@
+#include "signalsmith-stretch.h"
+
+#include <algorithm>
+#include <array>
+#include <chrono>
+#include <cmath>
+#include <cstdint>
+#include <filesystem>
+#include <fstream>
+#include <iostream>
+#include <string>
+#include <vector>
+
+namespace
+{
+constexpr double pi = 3.14159265358979323846;
+
+void writeU16(std::ofstream& out, std::uint16_t value)
+{
+    out.put(static_cast<char>(value & 0xff));
+    out.put(static_cast<char>((value >> 8) & 0xff));
+}
+
+void writeU32(std::ofstream& out, std::uint32_t value)
+{
+    writeU16(out, static_cast<std::uint16_t>(value & 0xffff));
+    writeU16(out, static_cast<std::uint16_t>(value >> 16));
+}
+
+void writeFloatWav(const std::filesystem::path& path,
+                   const std::vector<float>& left,
+                   const std::vector<float>& right,
+                   int sampleRate)
+{
+    const std::uint16_t channels = 2;
+    const std::uint16_t bitsPerSample = 32;
+    const std::uint16_t blockAlign = channels * (bitsPerSample / 8);
+    const std::uint32_t dataBytes = static_cast<std::uint32_t>(left.size() * blockAlign);
+    const std::uint32_t byteRate = static_cast<std::uint32_t>(sampleRate) * blockAlign;
+
+    std::ofstream out(path, std::ios::binary);
+    if (!out)
+        throw std::runtime_error("Cannot create output WAV: " + path.string());
+
+    out.write("RIFF", 4);
+    writeU32(out, 36u + dataBytes);
+    out.write("WAVE", 4);
+    out.write("fmt ", 4);
+    writeU32(out, 16);
+    writeU16(out, 3); // IEEE float
+    writeU16(out, channels);
+    writeU32(out, static_cast<std::uint32_t>(sampleRate));
+    writeU32(out, byteRate);
+    writeU16(out, blockAlign);
+    writeU16(out, bitsPerSample);
+    out.write("data", 4);
+    writeU32(out, dataBytes);
+
+    for (std::size_t i = 0; i < left.size(); ++i)
+    {
+        out.write(reinterpret_cast<const char*>(&left[i]), sizeof(float));
+        out.write(reinterpret_cast<const char*>(&right[i]), sizeof(float));
+    }
+}
+
+float pluck(double t, double fundamental, double decay, int harmonics)
+{
+    if (t < 0.0)
+        return 0.0f;
+
+    const double envelope = std::exp(-t / decay);
+    double sample = 0.0;
+    for (int h = 1; h <= harmonics; ++h)
+    {
+        const double weight = 1.0 / std::pow(static_cast<double>(h), 1.25);
+        sample += weight * std::sin(2.0 * pi * fundamental * h * t);
+    }
+    return static_cast<float>(0.22 * envelope * sample);
+}
+
+float makeTestSample(double t)
+{
+    // 0.0-0.5s: silence for startup/latency inspection.
+    if (t < 0.5)
+        return 0.0f;
+
+    // 0.5-1.5s: low E2, with a sharp pluck.
+    if (t < 1.5)
+        return pluck(t - 0.5, 82.4069, 0.75, 10);
+
+    // 1.5-2.5s: A2.
+    if (t < 2.5)
+        return pluck(t - 1.5, 110.0, 0.65, 9);
+
+    // 2.5-3.5s: E power chord (E2, B2, E3).
+    if (t < 3.5)
+    {
+        const double local = t - 2.5;
+        return pluck(local, 82.4069, 0.8, 7)
+             + pluck(local, 123.4708, 0.8, 7)
+             + pluck(local, 164.8138, 0.8, 6);
+    }
+
+    // 3.5-4.5s: repeated low-note attacks approximating palm-muted pulses.
+    if (t < 4.5)
+    {
+        const double local = std::fmod(t - 3.5, 0.16);
+        if (local > 0.105)
+            return 0.0f;
+        return static_cast<float>(0.28 * std::exp(-local * 28.0)
+                                  * std::sin(2.0 * pi * 82.4069 * local));
+    }
+
+    return 0.0f;
+}
+}
+
+int main(int argc, char** argv)
+{
+    try
+    {
+        const int sampleRate = argc > 1 ? std::stoi(argv[1]) : 44100;
+        const double blockMs = argc > 2 ? std::stod(argv[2]) : 20.0;
+        const float semitones = argc > 3 ? std::stof(argv[3]) : -12.0f;
+        const bool splitComputation = argc > 4 ? std::stoi(argv[4]) != 0 : false;
+        const std::filesystem::path outputPath =
+            argc > 5 ? argv[5] : "retune_stretch_probe.wav";
+
+        if (sampleRate != 44100 && sampleRate != 48000)
+            throw std::runtime_error("Sample rate must be 44100 or 48000 Hz.");
+        if (blockMs < 8.0 || blockMs > 120.0)
+            throw std::runtime_error("Block duration must be between 8 and 120 ms.");
+        if (semitones < -12.0f || semitones > 12.0f)
+            throw std::runtime_error("Transpose must be between -12 and +12 semitones.");
+
+        const int blockSamples = std::max(64, static_cast<int>(std::lround(sampleRate * blockMs / 1000.0)));
+        const int intervalSamples = std::max(16, blockSamples / 4);
+        constexpr int hostBlock = 128;
+        constexpr int channels = 2;
+        constexpr double durationSeconds = 5.0;
+        const int totalSamples = static_cast<int>(sampleRate * durationSeconds);
+
+        signalsmith::stretch::SignalsmithStretch<float> stretch(0x524554554e45);
+        stretch.configure(channels, blockSamples, intervalSamples, splitComputation);
+        stretch.setTransposeSemitones(semitones);
+
+        std::vector<float> inputL(hostBlock), inputR(hostBlock);
+        std::vector<float> outputL(hostBlock), outputR(hostBlock);
+        std::array<const float*, channels> inputPointers{};
+        std::array<float*, channels> outputPointers{};
+
+        std::vector<float> renderedL;
+        std::vector<float> renderedR;
+        renderedL.reserve(static_cast<std::size_t>(totalSamples));
+        renderedR.reserve(static_cast<std::size_t>(totalSamples));
+
+        const auto begin = std::chrono::steady_clock::now();
+        for (int offset = 0; offset < totalSamples; offset += hostBlock)
+        {
+            const int count = std::min(hostBlock, totalSamples - offset);
+            for (int i = 0; i < count; ++i)
+            {
+                const double t = static_cast<double>(offset + i) / sampleRate;
+                const float s = makeTestSample(t);
+                inputL[static_cast<std::size_t>(i)] = s;
+                inputR[static_cast<std::size_t>(i)] = s;
+            }
+
+            inputPointers = { inputL.data(), inputR.data() };
+            outputPointers = { outputL.data(), outputR.data() };
+            stretch.process(inputPointers.data(), count, outputPointers.data(), count);
+
+            renderedL.insert(renderedL.end(), outputL.begin(), outputL.begin() + count);
+            renderedR.insert(renderedR.end(), outputR.begin(), outputR.begin() + count);
+        }
+        const auto end = std::chrono::steady_clock::now();
+
+        writeFloatWav(outputPath, renderedL, renderedR, sampleRate);
+
+        const double elapsedMs =
+            std::chrono::duration<double, std::milli>(end - begin).count();
+        const double realtimePercent = 100.0 * elapsedMs / (durationSeconds * 1000.0);
+
+        std::cout << "Output: " << outputPath.string() << "\n"
+                  << "Sample rate: " << sampleRate << " Hz\n"
+                  << "Block: " << blockSamples << " samples ("
+                  << (1000.0 * blockSamples / sampleRate) << " ms)\n"
+                  << "Interval: " << intervalSamples << " samples\n"
+                  << "Transpose: " << semitones << " semitones\n"
+                  << "Split computation: " << (splitComputation ? "on" : "off") << "\n"
+                  << "Input latency: " << stretch.inputLatency() << " samples\n"
+                  << "Output latency: " << stretch.outputLatency() << " samples\n"
+                  << "Reported algorithmic latency: "
+                  << (stretch.inputLatency() + stretch.outputLatency()) << " samples ("
+                  << (1000.0 * (stretch.inputLatency() + stretch.outputLatency()) / sampleRate)
+                  << " ms)\n"
+                  << "Offline processing time: " << elapsedMs << " ms\n"
+                  << "Realtime CPU estimate: " << realtimePercent << "% of one core\n";
+        return 0;
+    }
+    catch (const std::exception& e)
+    {
+        std::cerr << "RE-TUNE Stretch probe error: " << e.what() << "\n";
+        return 1;
+    }
+}
