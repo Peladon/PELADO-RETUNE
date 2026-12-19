@@ -72,3 +72,12 @@ Signalsmith Stretch remains the open-source comparison candidate under MIT. It i
 ## Current status
 
 The in-plugin dual-head shifter remains experimental. No candidate has yet passed the complete listening and measurement suite. The 20 ms window is provisional and must not be described as a validated improvement.
+
+
+## Executable first-stage probe
+
+A separate Windows command-line harness now lives in `prototype/stretch_probe/`. It downloads Signalsmith Stretch and its Linear dependency through CMake FetchContent, generates deterministic synthetic guitar-like test passages, processes them in 128-sample chunks, writes a stereo 32-bit-float WAV and reports input/output algorithmic latency plus an offline processing-time estimate.
+
+Build and run instructions are in `prototype/stretch_probe/README.md`. This harness does not change or replace the RE-TUNE VST3 DSP. Its synthetic plucks/chord/palm-mute passages are only a repeatable first filter; real guitar DI tests and listening remain required. The initial CI workflow is `.github/workflows/stretch-probe.yml`.
+
+The first test matrix should compare 15, 20, 25, 30, 40 and 60 ms blocks at -12 and +12 semitones, with split computation both off and on. Use the same sample rate, input material and loudness-matched output when comparing runs.
