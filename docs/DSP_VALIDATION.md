@@ -143,3 +143,6 @@ The probe was then expanded to measure every fundamental in the synthetic E powe
 - The open-chord weaknesses were consistent at nominal 10 and 20 ms, so simply increasing the configured latency did not resolve them.
 
 Decision: BACF remains a plausible GUITAR research candidate because isolated notes and power chords are strong, but it is not accepted as the production engine. Open-chord note preservation at the octave extremes still fails the current quality target. Continue testing with richer chord metrics and real recorded clean DI; do not integrate BACF into the main plugin yet. The BASS decision remains separate and unresolved.
+
+
+The expanded all-note analysis was also rerun across the complete 0/5/10/15/20 ms latency matrix (workflow 50500522118, artifact ID 17315135929). It confirms that the worst guitar chord component is consistently the G#3 string of the open E chord during octave-down processing: about +13.4 cents at 44.1 kHz and +12.6 cents at 48 kHz, essentially unchanged at every latency target. At +12 semitones this same component is about -6.3 to -6.7 cents. The 0 ms target reports about 1 ms internal latency, but it does not correct this chord error. The result reinforces that the current BACF limitation is note tracking/selection in a complex chord, not simply an insufficient latency setting.
