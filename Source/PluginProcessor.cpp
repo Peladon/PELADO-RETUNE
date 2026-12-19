@@ -68,40 +68,50 @@ void ReTuneAudioProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce:
 {
     juce::ignoreUnused (midi);
     juce::ScopedNoDenormals noDenormals;
+
     const int channels = juce::jmin (2, buffer.getNumChannels());
-    const int n = buffer.getNumSamples();
+    const int numSamples = buffer.getNumSamples();
+
     transposeSmooth.setTargetValue (parameters.getRawParameterValue("transpose")->load());
     wetSmooth.setTargetValue (parameters.getRawParameterValue("blend")->load()
                             * parameters.getRawParameterValue("mix")->load());
     inputGainSmooth.setTargetValue (juce::Decibels::decibelsToGain (parameters.getRawParameterValue("input")->load()));
     outputGainSmooth.setTargetValue (juce::Decibels::decibelsToGain (parameters.getRawParameterValue("output")->load()));
     focusSmooth.setTargetValue (parameters.getRawParameterValue("focus")->load());
+
     const float threshold = parameters.getRawParameterValue("threshold")->load();
     const float gateAmount = parameters.getRawParameterValue("amount")->load();
     const float denoise = parameters.getRawParameterValue("denoise")->load();
     const bool effectOn = parameters.getRawParameterValue("effectOn")->load() > 0.5f;
     const float gateOpen = juce::Decibels::decibelsToGain (threshold);
 
-    for (int c = 0; c < channels; ++c)
+    // Coefficients are constant for the whole block, not recomputed per sample.
+    const float attack = 1.0f - std::exp (-1.0f / (0.004f * (float) sr));
+    const float release = 1.0f - std::exp (-1.0f / (0.075f * (float) sr));
+    constexpr float windowSeconds = 0.020f; // 20 ms window: lower delay than the former 35 ms.
+    const float window = windowSeconds * (float) sr;
+
+    // Sample-major processing advances shared smoothers exactly once per sample.
+    // This keeps both stereo channels time-aligned.
+    for (int i = 0; i < numSamples; ++i)
     {
-        auto* data = buffer.getWritePointer(c);
-        auto& state = pitch[(size_t)c];
-        for (int i = 0; i < n; ++i)
+        const float semis = transposeSmooth.getNextValue();
+        const float wetMix = wetSmooth.getNextValue();
+        const float dryMix = 1.0f - wetMix;
+        const float inGain = inputGainSmooth.getNextValue();
+        const float outGain = outputGainSmooth.getNextValue();
+        const float focus = focusSmooth.getNextValue();
+        const float ratio = std::pow (2.0f, semis / 12.0f);
+        const float advance = 1.0f - ratio;
+
+        for (int c = 0; c < channels; ++c)
         {
-            // Advance shared smoothers once per sample, then reuse the same values
-            // for every channel so stereo pitch and gain remain perfectly linked.
-            const float semis = (c == 0 ? transposeSmooth.getNextValue() : transposeSmooth.getCurrentValue());
-            const float wetMix = (c == 0 ? wetSmooth.getNextValue() : wetSmooth.getCurrentValue());
-            const float dryMix = 1.0f - wetMix;
-            const float inGain = (c == 0 ? inputGainSmooth.getNextValue() : inputGainSmooth.getCurrentValue());
-            const float outGain = (c == 0 ? outputGainSmooth.getNextValue() : outputGainSmooth.getCurrentValue());
-            const float focus = (c == 0 ? focusSmooth.getNextValue() : focusSmooth.getCurrentValue());
-            const float ratio = std::pow (2.0f, semis / 12.0f);
-            const float input = data[i] * inGain;
+            auto* data = buffer.getWritePointer (c);
+            auto& state = pitch[(size_t) c];
+
             const float original = data[i];
-            const float level = std::abs(input);
-            const float attack = 1.0f - std::exp(-1.0f / (0.004f * (float)sr));
-            const float release = 1.0f - std::exp(-1.0f / (0.075f * (float)sr));
+            const float input = original * inGain;
+            const float level = std::abs (input);
             state.envelope += (level > state.envelope ? attack : release) * (level - state.envelope);
 
             const float targetGate = state.envelope >= gateOpen ? 1.0f : (1.0f - gateAmount);
@@ -111,38 +121,52 @@ void ReTuneAudioProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce:
             state.denoiseGain += (targetDenoise - state.denoiseGain) * 0.003f;
 
             state.delay.setSample (0, state.write, input);
-            // Two continuously crossfaded delay taps provide a low-latency
-            // time-domain pitch shift. Parameter smoothing above keeps ratio changes
-            // continuous while the delay heads maintain their phase trajectories.
-            constexpr float windowSeconds = 0.035f;
-            const float window = (float)(windowSeconds * sr);
-            const float advance = 1.0f - ratio;
-            const float phaseA = (float)state.phase;
-            const float phaseB = std::fmod (phaseA + 0.5f, 1.0f);
-            auto readTap = [&](float phase)
+
+            // Lightweight dual-head time-domain shifter. This is a low-CPU
+            // prototype; the shorter window trades some low-note smoothness
+            // for lower added delay. It still requires listening/measurement.
+            const float phaseA = (float) state.phase;
+            float phaseB = phaseA + 0.5f;
+            if (phaseB >= 1.0f)
+                phaseB -= 1.0f;
+
+            auto readTap = [&] (float phase)
             {
                 const float delaySamples = 8.0f + phase * window;
-                float pos = (float)state.write - delaySamples;
-                while (pos < 0.0f) pos += (float)delaySize;
-                const int idx = (int)pos;
+                float pos = (float) state.write - delaySamples;
+                if (pos < 0.0f)
+                    pos += (float) delaySize;
+                const int idx = (int) pos;
                 const int next = (idx + 1) % delaySize;
-                const float frac = pos - (float)idx;
-                return state.delay.getSample(0, idx) * (1.0f-frac) + state.delay.getSample(0, next) * frac;
+                const float frac = pos - (float) idx;
+                return state.delay.getSample (0, idx) * (1.0f - frac)
+                     + state.delay.getSample (0, next) * frac;
             };
+
             const float a = readTap (phaseA);
             const float b = readTap (phaseB);
             const float wa = 0.5f - 0.5f * std::cos (juce::MathConstants<float>::twoPi * phaseA);
             const float wb = 0.5f - 0.5f * std::cos (juce::MathConstants<float>::twoPi * phaseB);
-            const float shifted = std::abs (semis) < 0.001f ? input : (a * wa + b * wb) / juce::jmax (0.001f, wa + wb);
-            if (std::abs (semis) >= 0.001f) state.phase += (double)(advance / window);
-            if (state.phase >= 1.0) state.phase -= 1.0;
-            if (state.phase < 0.0) state.phase += 1.0;
+            const float shifted = std::abs (semis) < 0.001f
+                                ? input
+                                : (a * wa + b * wb) / juce::jmax (0.001f, wa + wb);
+
+            if (std::abs (semis) >= 0.001f)
+            {
+                state.phase += (double) (advance / window);
+                if (state.phase >= 1.0)
+                    state.phase -= 1.0;
+                else if (state.phase < 0.0)
+                    state.phase += 1.0;
+            }
+
             state.write = (state.write + 1) % delaySize;
 
             float wet = state.lowPass.processSample (shifted);
             const float drive = 1.0f + focus * 8.0f;
             wet = std::tanh (wet * drive) / std::tanh (drive);
             wet *= state.gateGain * state.denoiseGain;
+
             const float processed = (input * dryMix + wet * wetMix) * outGain;
             data[i] = effectOn ? processed : original;
         }
