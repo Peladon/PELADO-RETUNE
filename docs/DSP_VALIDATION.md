@@ -81,3 +81,20 @@ A separate Windows command-line harness now lives in `prototype/stretch_probe/`.
 Build and run instructions are in `prototype/stretch_probe/README.md`. This harness does not change or replace the RE-TUNE VST3 DSP. Its synthetic plucks/chord/palm-mute passages are only a repeatable first filter; real guitar DI tests and listening remain required. The initial CI workflow is `.github/workflows/stretch-probe.yml`.
 
 The first test matrix should compare 15, 20, 25, 30, 40 and 60 ms blocks at -12 and +12 semitones, with split computation both off and on. Use the same sample rate, input material and loudness-matched output when comparing runs.
+
+## Signalsmith Stretch asymmetry experiment (2026-12-19)
+
+A 64-case Windows CI sweep tested 44.1 and 48 kHz, block lengths of 60/80/100/120 ms, transpose -12/+12, and STFT window asymmetry 0/0.25/0.5/0.75. The test-only accessor was injected into the fetched Signalsmith Stretch source during CMake configuration; it is not part of the VST3 and does not modify the upstream dependency in the repository.
+
+Workflow run: 50497464208, commit `b17309380b16355f35a56a0c4341213a35667a50`. The probe compiled and all 64 renders completed. Benchmark artifact: `RE-TUNE-Stretch-Benchmark` (ID 17313069627).
+
+Results:
+- Symmetric windows report algorithmic latency equal to the configured block duration (60-120 ms).
+- Asymmetry reduces reported latency substantially. At 0.25, tested latency was about 45-90 ms; at 0.5, about 30-60 ms; at 0.75, about 15-30 ms.
+- The latency reduction came with inconsistent and often severe pitch errors. Across the tested matrix, downward octave shifts showed errors ranging from roughly -144 to +67 cents depending on sample rate, block size and asymmetry. Upward shifts also had errors that frequently exceeded 10 cents.
+- At 48 kHz, 60 ms / asymmetry 0.75 reached about 15 ms reported latency, but the -12 semitone Low E2 test was approximately -144 cents off. This is an unequivocal rejection.
+- The offline processing-time estimate was generally around 1.4-2.1% of one core. This is not a real-time DAW CPU measurement and does not compensate for the pitch-accuracy failures.
+
+Decision: do not integrate this Signalsmith Stretch configuration into the plugin. No tested combination passed the pitch-accuracy requirement in both transpose directions, and the asymmetry parameter is not a safe latency shortcut for this application. Keep the probe and results as a rejected comparison, not as the selected DSP engine. The next investigation should compare a different low-latency polyphonic pitch-shifting approach and validate low-register -12/+12 behavior before optimizing latency.
+
+The RE-TUNE VST3 build workflow for the same commit also completed the VST3 build and uploaded artifact `RE-TUNE-Windows-VST3` (ID 17313193108). This confirms compilation only; the plugin DSP remains experimental and was not changed by the asymmetry test.
